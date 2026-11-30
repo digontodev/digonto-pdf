@@ -66,4 +66,10 @@ UNINSTALL
 
 Fonts bundled in assets/fonts (embedded into PDFs you edit, so upload portals accept them):
 Noto Sans and Fira Mono (SIL Open Font License 1.1), DejaVu Serif (Bitstream Vera licence).
+Liberation Sans/Serif/Mono, Carlito and Caladea (SIL Open Font License 1.1): same letter widths
+as Arial/Helvetica, Times, Courier, Calibri and Cambria, so edited text looks like the original.
+
+Saving works like Acrobat: Save keeps the PDF editable (text, forms, links, bookmarks), puts the fonts
+it adds inside the file and scales pictures sharper than 200 dpi down to 200 dpi.
+File > Save for upload makes every page a clean 200 dpi picture with searchable text.
 See assets/fonts/LICENSE-*.txt.

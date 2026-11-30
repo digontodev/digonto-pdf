@@ -37,12 +37,28 @@ _cache = {}
 _RUN = f"{os.getpid() % 100000:05d}{int.from_bytes(os.urandom(2), 'big') % 1000:03d}"
 
 
-def font_kw(name):
+def _free_name(page, nm):
+    """a font resource name not yet used on this page by a trimmed (subset) font: a saved file holds only the
+    letters it used under that name, and reusing it for new text would show empty boxes"""
+    if page is None:
+        return nm
+    try:
+        used = {f[4]: f[3] for f in page.get_fonts(full=True)}
+    except Exception:
+        return nm
+    base, n = nm, 1
+    while nm in used and "+" in (used[nm] or ""):
+        n += 1
+        nm = f"{base}n{n}"
+    return nm
+
+
+def font_kw(name, page=None):
     """keyword arguments for page.insert_text / insert_textbox: an embedded font instead of a built-in one"""
     nm, fn = _FONTS.get(name, (None, None))
     path = os.path.join(FONT_DIR, fn) if fn else None
     if path and os.path.exists(path):
-        return {"fontname": nm + _RUN, "fontfile": path}
+        return {"fontname": _free_name(page, nm + _RUN), "fontfile": path}
     return {"fontname": name}
 
 
@@ -222,7 +238,14 @@ def shrink_images(doc, max_dpi=215, target=200):
                         pix = fitz.Pixmap(pix, 0)
                 k = target / dpi
                 small = fitz.Pixmap(pix, max(1, int(w * k)), max(1, int(h * k)), None)
-                page.replace_image(xref, stream=small.tobytes("jpeg", jpg_quality=90))
+                # the same picture object gets the smaller JPEG (page.replace_image left the old size behind as
+                # a second, unused picture, so the file did not get smaller)
+                doc.update_stream(xref, small.tobytes("jpeg", jpg_quality=90), compress=False)
+                for key, val in (("Filter", "/DCTDecode"), ("Width", str(small.width)), ("Height", str(small.height)),
+                                 ("BitsPerComponent", "8"), ("ColorSpace", "/DeviceGray" if small.n == 1 else "/DeviceRGB"),
+                                 ("DecodeParms", "null"), ("Decode", "null"), ("Length", str(len(doc.xref_stream_raw(xref))))):
+                    if val != "null" or doc.xref_get_key(xref, key)[0] != "null":
+                        doc.xref_set_key(xref, key, val)
                 done.add(xref)
             except Exception:
                 continue
@@ -285,3 +308,156 @@ def upload_copy(data, as_picture=False, dpi=200, password=None, keep_nav=False):
     if res.startswith(b"%PDF-1.7"):                  # nothing newer than PDF 1.4 is used: say so
         res = b"%PDF-1.4" + res[8:]
     return res, pictures
+
+
+# ---------------------------------------------------------------- normal save (like Acrobat)
+def _xmp(meta):
+    import datetime, html
+    now = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+    e = lambda k: html.escape(meta.get(k) or "")
+    return f"""<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:pdf="http://ns.adobe.com/pdf/1.3/">
+<dc:format>application/pdf</dc:format>
+<dc:title><rdf:Alt><rdf:li xml:lang="x-default">{e("title")}</rdf:li></rdf:Alt></dc:title>
+<dc:creator><rdf:Seq><rdf:li>{e("author")}</rdf:li></rdf:Seq></dc:creator>
+<xmp:CreatorTool>Digonto PDF</xmp:CreatorTool><xmp:ModifyDate>{now}</xmp:ModifyDate><xmp:MetadataDate>{now}</xmp:MetadataDate>
+<pdf:Producer>Digonto PDF</pdf:Producer>
+</rdf:Description></rdf:RDF></x:xmpmeta>
+<?xpacket end="w"?>"""
+
+
+def normal_save(data, max_dpi=215, target=200, subset=True):
+    """a normal PDF, the way Acrobat saves: everything stays editable (text is text, forms, links, bookmarks and notes
+    stay), fonts we added travel inside the file, pictures sharper than 200 dpi are scaled down (an upload portal
+    refused a 300 dpi page and accepted 200 dpi), see-through signatures are already solid stencils, and the
+    information and XMP metadata agree. Returns pdf bytes. Files with a password are returned as they are."""
+    doc = fitz.open(stream=data, filetype="pdf")
+    if doc.needs_pass or doc.is_encrypted:
+        return data
+    shrink_images(doc, max_dpi=max_dpi, target=target)
+    if subset:
+        finish(doc)
+    meta = dict(doc.metadata or {})
+    meta = {k: meta.get(k) or "" for k in ("title", "author", "subject", "keywords", "creationDate")}
+    meta.update(producer="Digonto PDF", creator="Digonto PDF", modDate=fitz.get_pdf_now())
+    if not meta["creationDate"]:
+        meta["creationDate"] = meta["modDate"]
+    try:
+        doc.set_metadata(meta)
+        doc.set_xml_metadata(_xmp(meta))
+    except Exception:
+        pass
+    return doc.tobytes(garbage=3, deflate=True, clean=False, use_objstms=0)
+
+
+# ---------------------------------------------------------------- editing with the document's own font
+def _base(name):
+    return name.split("+", 1)[1] if "+" in (name or "") else (name or "")
+
+
+def _key(name):
+    return "".join(ch for ch in (name or "").lower() if ch.isalnum())
+
+
+# metric-compatible free fonts shipped with Digonto PDF (same letter widths as the common office fonts)
+_LOOKALIKE = [
+    (("calibri", "carlito"), "Carlito", False),
+    (("cambria", "caladea"), "Caladea", False),
+    (("courier", "liberationmono", "cousine", "consolas", "mono"), "LiberationMono", False),
+    (("times", "liberationserif", "tinos", "georgia", "garamond", "serif", "roman"), "LiberationSerif", True),
+    (("arial", "helvetica", "liberationsans", "arimo", "verdana", "tahoma", "segoe", "sans"), "LiberationSans", True),
+]
+
+
+def _style(fontname, flags):
+    n = (fontname or "").lower()
+    bold = bool(flags & 16) or any(k in n for k in ("bold", "black", "heavy", "semibold", "demi"))
+    italic = bool(flags & 2) or "italic" in n or "oblique" in n
+    return bold, italic
+
+
+def _sysfont_dirs():
+    import sys
+    home = os.path.expanduser("~")
+    if sys.platform.startswith("win"):
+        w = os.environ.get("WINDIR", r"C:\Windows")
+        return [os.path.join(w, "Fonts"), os.path.join(os.environ.get("LOCALAPPDATA", ""), "Microsoft", "Windows", "Fonts")]
+    if sys.platform == "darwin":
+        return ["/System/Library/Fonts", "/System/Library/Fonts/Supplemental", "/Library/Fonts", os.path.join(home, "Library/Fonts")]
+    return ["/usr/share/fonts", "/usr/local/share/fonts", os.path.join(home, ".local/share/fonts"), os.path.join(home, ".fonts")]
+
+
+_SYS = None
+
+
+def _system_fonts():
+    """installed font files by their PostScript-like key (file name without spaces, dashes, case)"""
+    global _SYS
+    if _SYS is None:
+        _SYS = {}
+        for d in _sysfont_dirs():
+            for root, _dirs, files in os.walk(d):
+                for f in files:
+                    if f.lower().endswith((".ttf", ".otf")):
+                        _SYS.setdefault(_key(os.path.splitext(f)[0]), os.path.join(root, f))
+    return _SYS
+
+
+# Windows file names of the most common office fonts
+_WIN = {"arialmt": "arial", "arialboldmt": "arialbd", "arialitalicmt": "ariali", "arialbolditalicmt": "arialbi",
+        "timesnewromanpsmt": "times", "timesnewromanpsboldmt": "timesbd", "timesnewromanpsitalicmt": "timesi",
+        "timesnewromanpsbolditalicmt": "timesbi", "calibribold": "calibrib", "calibriitalic": "calibrii",
+        "couriernewpsmt": "cour", "couriernewpsboldmt": "courbd", "verdanabold": "verdanab", "tahomabold": "tahomabd"}
+
+
+def _has_all(fontfile=None, fontbuffer=None, text=""):
+    try:
+        f = fitz.Font(fontfile=fontfile) if fontfile else fitz.Font(fontbuffer=fontbuffer)
+        return all(f.has_glyph(ord(c)) for c in text if not c.isspace())
+    except Exception:
+        return False
+
+
+def matching_font(doc, page, fontname, flags, text):
+    """insert_text keywords for text that should look like the text it replaces, like Acrobat does:
+    1. the document's own embedded font, when it holds every letter of the new text
+    2. the same font installed on this computer
+    3. a free font with the same letter widths (Arial -> Liberation Sans, Times -> Liberation Serif,
+       Calibri -> Carlito, Cambria -> Caladea, Courier -> Liberation Mono), in the same bold/italic style"""
+    want = _base(fontname)
+    for f in page.get_fonts(full=True):
+        xref, ext, ftype, basefont = f[0], f[1], f[2], f[3]
+        if _base(basefont) != want or ext in ("n/a", "") or ftype == "Type3":
+            continue
+        try:
+            _n, _e, _t, buf = doc.extract_font(xref)
+            if buf and _has_all(fontbuffer=buf, text=text):
+                return {"fontname": _free_name(page, f"DgOrig{_RUN}x{xref}"), "fontbuffer": buf}
+        except Exception:
+            pass
+        break
+    k = _key(want)
+    sysf = _system_fonts()
+    for cand in (k, _WIN.get(k, ""), k.replace("mt", "").replace("ps", "")):
+        p = sysf.get(cand)
+        if cand and p and _has_all(fontfile=p, text=text):
+            return {"fontname": _free_name(page, f"DgSys{_RUN}{cand[:20]}"), "fontfile": p}
+    bold, italic = _style(want, flags)
+    fam = None
+    for keys, name, _has_italic in _LOOKALIKE:
+        if any(x in k for x in keys):
+            fam = name
+            break
+    if fam is None:
+        fam = "LiberationMono" if flags & 8 else "LiberationSerif" if flags & 4 else "LiberationSans"
+    styles = (["BoldItalic"] if bold and italic else []) + (["Bold"] if bold else []) + (["Italic"] if italic else []) + ["Regular"]
+    for st in styles:
+        p = os.path.join(FONT_DIR, f"{fam}-{st}.ttf")
+        if os.path.exists(p) and _has_all(fontfile=p, text=text):
+            return {"fontname": _free_name(page, f"Dg{fam[:6]}{st[:2]}{_RUN}"), "fontfile": p}
+    return None
+
+
+def original_font(doc, page, fontname, text, flags=0):
+    return matching_font(doc, page, fontname, flags, text)

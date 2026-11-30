@@ -130,14 +130,17 @@ def open_pdf(parent, path):
 
 
 def office_mode():
-    """Settings: every PDF Digonto saves is made upload-ready (on unless switched off)"""
-    return settings().value("office_ready", True, type=bool)
+    """Settings: save every PDF as pictures like Save for upload (off by default: normal editable PDFs like Acrobat)"""
+    return settings().value("save_as_pictures", False, type=bool)
 
 
 def office_bytes(data):
-    """bytes of a PDF about to be written: made upload-ready (the same steps as Save for upload) when that setting is on"""
-    if office_mode() and isinstance(data, (bytes, bytearray)) and data[:5] == b"%PDF-":
-        return pdf_safe.office_ready(bytes(data))
+    """bytes of a PDF about to be written: a normal editable PDF like Acrobat writes, or pictures when that setting is on"""
+    if isinstance(data, (bytes, bytearray)) and data[:5] == b"%PDF-":
+        try:
+            return pdf_safe.office_ready(bytes(data)) if office_mode() else pdf_safe.normal_save(bytes(data))
+        except Exception:
+            return data
     return data
 
 
@@ -152,15 +155,14 @@ def save_doc(parent, doc, path, **kw):
         if doc.is_encrypted or kw.get("encryption"):
             doc.save(tmp, garbage=3, deflate=True, **kw)
         elif office_mode():
-            # exactly what Save for upload does (same input, same steps): fonts are trimmed only once
+            # setting "Save every PDF as pictures": exactly what Save for upload does
             data, _pics = pdf_safe.upload_copy(doc.tobytes(), as_picture=True, dpi=200)
             with open(tmp, "wb") as fh:
                 fh.write(data)
         else:
-            copy = fitz.open(stream=doc.tobytes(), filetype="pdf")    # a copy: the open document keeps its full fonts
-            pdf_safe.finish(copy)                                      # only the letters used go into the file
-            copy.save(tmp, garbage=3, deflate=True, **kw)
-            copy.close()
+            # a normal editable PDF like Acrobat writes, from a copy: the open document keeps its full fonts
+            with open(tmp, "wb") as fh:
+                fh.write(pdf_safe.normal_save(doc.tobytes()))
         os.replace(tmp, path)
     except Exception as e:
         try:
@@ -900,6 +902,7 @@ class TextDialog(QDialog):
         self.bold = QCheckBox("Bold")
         self.bold.setChecked(bold)
         form.addRow("", self.bold)
+        self._start_font = (font_idx, bool(bold))
         self.color_btn = QPushButton()
         self.color_btn.clicked.connect(self.pick_color)
         self.paint_color()
@@ -926,6 +929,7 @@ class TextDialog(QDialog):
         f = FONTS[self.font.currentIndex()]
         return dict(text=self.text.toPlainText(), size=float(self.size.value()),
                     fontname=f[2] if self.bold.isChecked() else f[1],
+                    same_font=(self.font.currentIndex(), self.bold.isChecked()) == self._start_font,
                     color=(self.color.redF(), self.color.greenF(), self.color.blueF()))
 
 
@@ -942,7 +946,7 @@ def redact_text(page, rect_unrot, fill=False):
 def insert_text_upright(page, point_displayed, v):
     """Insert text so it reads normally on the page as displayed."""
     p = fitz.Point(point_displayed.x(), point_displayed.y()) * page.derotation_matrix
-    page.insert_text(p, v["text"], fontsize=v["size"], **pdf_safe.font_kw(v["fontname"]), color=v["color"],
+    page.insert_text(p, v["text"], fontsize=v["size"], **pdf_safe.font_kw(v["fontname"], page), color=v["color"],
                      rotate=page.rotation)
 
 
@@ -1710,7 +1714,7 @@ class DocTab(QWidget):
             w = pdf_safe.text_length(txt, "hebo", size)
             c = fitz.Point(r.width / 2, r.height / 2)
             start = fitz.Point(c.x - w / 2, c.y + size / 3)
-            p.insert_text(start * p.derotation_matrix, txt, fontsize=size, **pdf_safe.font_kw("hebo"), color=(0.6, 0.6, 0.6),
+            p.insert_text(start * p.derotation_matrix, txt, fontsize=size, **pdf_safe.font_kw("hebo", p), color=(0.6, 0.6, 0.6),
                           fill_opacity=0.35, morph=(c * p.derotation_matrix, fitz.Matrix(45)), overlay=True)
         self.set_modified(True)
         self.show_current()
@@ -1998,12 +2002,15 @@ class DocTab(QWidget):
             wd = unrot.width
             r = fitz.Rect(unrot.x0 + wd * 0.15, unrot.y0 - 0.5, unrot.x1 - wd * 0.15, unrot.y1 + 0.5)
         picture = pdf_safe.is_picture_page(page)
+        fkw = None
+        if v["text"].strip() and v.get("same_font") and not picture:   # font and bold unchanged: the document's own font
+            fkw = pdf_safe.matching_font(self.doc, page, s0["font"], s0["flags"], v["text"])
         # on a picture page the old words are pixels of the picture: cover them with white, then write the new text
         redact_text(page, r, fill=(1, 1, 1) if picture else False)
         if v["text"].strip():
             angle = int(round(math.degrees(math.atan2(-dy, dx)) / 90.0)) * 90 % 360
             page.insert_text(fitz.Point(s0["origin"]), v["text"], fontsize=v["size"],
-                             **pdf_safe.font_kw(v["fontname"]), color=v["color"], rotate=angle)
+                             **(fkw or pdf_safe.font_kw(v["fontname"], page)), color=v["color"], rotate=angle)
         self._edited()
 
     def on_rect(self, r):
@@ -2309,11 +2316,11 @@ class MainWindow(QMainWindow):
         m.addAction("About Digonto PDF", self.about)
         m.addAction("Keyboard shortcuts", lambda: ui.show_all_shortcuts(self, APP_NAME))
         m.addSeparator()
-        a = m.addAction("Upload-ready PDFs when saving")
+        a = m.addAction("Save every PDF as pictures (like Save for upload)")
         a.setCheckable(True)
         a.setChecked(office_mode())
-        a.setToolTip("Every save and export is made like Save for upload: each page a clean 200 dpi picture with searchable text, accepted by upload websites. Switch off to save PDFs whose text stays editable in other programs.")
-        a.toggled.connect(lambda on: settings().setValue("office_ready", on))
+        a.setToolTip("Off (normal): Save keeps PDFs editable, like Acrobat. On: every save and export makes each page a clean 200 dpi picture with searchable text, like Save for upload.")
+        a.toggled.connect(lambda on: settings().setValue("save_as_pictures", on))
         m.addSeparator()
         m.addAction("Clear the recent files list", self._clear_recent)
         m.addAction("Clear recent tools and favourites", self._clear_tools)
