@@ -48,7 +48,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem, QTabBar, QTabWidget, QToolButton, QVBoxLayout, QWidget)
 
 APP_NAME = "Digonto PDF"
-APP_VERSION = "4.2.0"
+APP_VERSION = "4.3.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "assets")
 PDF_FILTER = "PDF files (*.pdf *.PDF)"
@@ -1082,6 +1082,30 @@ class PageList(QListWidget):
             self.reordered.emit(after)
 
 
+class _Toast(QLabel):
+    """a short message over the page, bottom left (the prototype has no status bar)"""
+    def __init__(self, host):
+        super().__init__(host)
+        self.setStyleSheet("background:rgba(21,16,47,0.92); color:#F3EAF7; border:1px solid rgba(255,255,255,0.14);"
+                           " border-radius:8px; padding:6px 10px; font-size:12.5px;")
+        self.hide()
+        self._t = QTimer(self)
+        self._t.setSingleShot(True)
+        self._t.timeout.connect(self.hide)
+
+    def setText(self, text):
+        super().setText(text)
+        if not text:
+            self.hide()
+            return
+        self.adjustSize()
+        p = self.parentWidget()
+        self.move(14, p.height() - self.height() - 14)
+        self.show()
+        self.raise_()
+        self._t.start(6000)
+
+
 class DocTab(QWidget):
     changed = Signal()                    # name or modified state changed
     openBytes = Signal(bytes, str)        # open a new tab with these bytes (shrunk copy ...)
@@ -1099,6 +1123,7 @@ class DocTab(QWidget):
         self.modified = modified
         self.password = None
         self.undo_stack = []
+        self.redo_stack = []
         self.cur = 0
         self.tool = None
         self.pending = {}                 # page -> [SignatureItem] not yet written into the PDF
@@ -1117,32 +1142,33 @@ class DocTab(QWidget):
         self.pages_box = QFrame()
         self.pages_box.setObjectName("pagesBox")
         self.pages_box.setFixedWidth(170)
-        self.pages_box.setStyleSheet("#pagesBox{background:#FBFAFD; border:none; border-right:1px solid #E7E1F0;}")
+        self.pages_box.setStyleSheet("#pagesBox{background:transparent; border:none; border-right:1px solid rgba(255,255,255,0.10);}")
         pv = QVBoxLayout(self.pages_box)
         pv.setContentsMargins(10, 10, 6, 6)
         pv.setSpacing(4)
         t = QLabel("PAGES")
-        t.setStyleSheet("color:#6B5F86; font-size:11px; font-weight:700; letter-spacing:1px;")
+        t.setStyleSheet("color:#BBA6CF; font-size:11px; font-weight:700; letter-spacing:1px;")
         pv.addWidget(t)
         h = QLabel("Drag to move · Shift/Ctrl to select more · right-click for more")
         h.setWordWrap(True)
         h.setStyleSheet("color:#6B5F86; font-size:10.5px;")
+        h.hide()                                          # prototype: only "PAGES"; the hint is now a tool tip
         pv.addWidget(h)
         self.thumbs = PageList()
         self.thumbs.setIconSize(QSize(110, 150))
+        self.thumbs.setToolTip(h.text())
         self.thumbs.setSpacing(3)
         self.thumbs.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.thumbs.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.thumbs.setStyleSheet("QListWidget{background:transparent; border:none; outline:none;}"
-                                  "QListWidget::item{padding:3px; color:#6B5F86; border-radius:6px;}"
-                                  "QListWidget::item:selected{background:#FCE4EA; color:#2A1241;}")
+                                  "QListWidget::item{padding:3px; color:#BBA6CF; border-radius:6px;}"
+                                  "QListWidget::item:selected{background:transparent; color:#FFD08A; border:2px solid #FFB347;}")
         self.thumbs.currentRowChanged.connect(self._thumb_clicked)
         self.thumbs.reordered.connect(self._reordered)
         self.thumbs.setContextMenuPolicy(Qt.CustomContextMenu)
         self.thumbs.customContextMenuRequested.connect(self._page_menu)
         pv.addWidget(self.thumbs, 1)
-        self.pages_box.hide()
-        root.addWidget(self.pages_box)
+        root.addWidget(self.pages_box)               # shown from the start, like the prototype
 
         # centre: page (or the before/after preview) and the bottom bar
         centre = QWidget()
@@ -1153,7 +1179,7 @@ class DocTab(QWidget):
         self.strip_lay = QHBoxLayout(self.strip)
         self.strip.hide()
         self.view = PageView()
-        self.view.setBackgroundBrush(QColor("#EEE9F4"))
+        self.view.setBackgroundBrush(QColor("#2A2440"))    # the desk around the page (dark look)
         self.view.setFrameShape(QFrame.NoFrame)
         self.view.zoom_request = self.zoom_by
         self.view.flip.connect(self._flip)
@@ -1170,6 +1196,7 @@ class DocTab(QWidget):
         bar = QFrame()
         bar.setObjectName("bar")
         bar.setFixedHeight(40)
+        bar.hide()                    # the prototype has no page bar: zoom is in the tool bar, pages on the left
         bar.setStyleSheet("#bar{background:white; border-top:1px solid #E7E1F0;}"
                           "#bar QToolButton{border:none; border-radius:7px; padding:3px 8px; color:#2A1241;"
                           " font-size:14px; font-weight:600;}"
@@ -1198,9 +1225,7 @@ class DocTab(QWidget):
         bl.addWidget(self.page_lbl)
         self.next_btn = tb("›", "Next page (Page Down)", lambda: self.goto(self.cur + 1))
         bl.addStretch()
-        self.status = QLabel("")
-        self.status.setStyleSheet("color:#6B5F86; font-weight:400;")
-        bl.addWidget(self.status)
+        self.status = _Toast(self.view)
         bl.addSpacing(14)
         tb("−", "Zoom out (Ctrl -)", lambda: self.zoom_by(1 / 1.2))
         self.zoom_lbl = QLabel("100 %")
@@ -1248,6 +1273,7 @@ class DocTab(QWidget):
         self.undo_stack.append(self.doc.tobytes())
         if len(self.undo_stack) > 25:
             self.undo_stack.pop(0)
+        self.redo_stack.clear()
         self.set_modified(True)
 
     def undo(self):
@@ -1259,8 +1285,17 @@ class DocTab(QWidget):
                 return
         if not self.undo_stack:
             return
+        self.redo_stack.append(self.doc.tobytes())
         data = self.undo_stack.pop()
         self.doc = fitz.open(stream=data, filetype="pdf")
+        self.set_modified(True)
+        self.rebuild(keep=True)
+
+    def redo(self):
+        if not self.redo_stack:
+            return
+        self.undo_stack.append(self.doc.tobytes())
+        self.doc = fitz.open(stream=self.redo_stack.pop(), filetype="pdf")
         self.set_modified(True)
         self.rebuild(keep=True)
 
@@ -1274,8 +1309,8 @@ class DocTab(QWidget):
         for i in range(n):
             it = QListWidgetItem(str(i + 1))
             it.setData(Qt.UserRole, i)
-            it.setTextAlignment(Qt.AlignHCenter)
-            it.setSizeHint(QSize(136, 176))
+            it.setTextAlignment(Qt.AlignHCenter | Qt.AlignBottom)
+            it.setSizeHint(QSize(136, 182))
             self.thumbs.addItem(it)
         self.thumbs.blockSignals(False)
         self._thumb_next = 0
@@ -1374,6 +1409,9 @@ class DocTab(QWidget):
 
     def _zoom_text(self):
         self.zoom_lbl.setText(f"{round(self.view.zoom * 100 / 1.3333)} %")    # 100 % = real size on screen
+        top = getattr(self.window(), "zoom_top", None)
+        if top is not None:
+            top.setText(self.zoom_lbl.text().replace(" ", ""))
 
     # ---- page list
     def toggle_pages(self, show=None):
@@ -2170,11 +2208,14 @@ class MainWindow(QMainWindow):
         self.tabs.setDocumentMode(True)
         self.tabs.setTabsClosable(True)
         self.tabs.setMovable(True)
-        self.tabs.setStyleSheet("QTabWidget::pane{border:none;} QTabBar{background:#F7F4FB;}"
-                                "QTabBar::tab{padding:7px 12px; margin:6px 0 0 6px; border:1px solid transparent;"
-                                " border-bottom:none; border-top-left-radius:8px; border-top-right-radius:8px;"
-                                " color:#6B5F86; background:transparent;}"
-                                "QTabBar::tab:selected{background:white; border-color:#E7E1F0; color:#2A1241;}")
+        self.tabs.tabBar().setAutoHide(True)      # one PDF: no tab row (prototype); two or more: tabs
+        self.tabs.setDocumentMode(True)
+        self.tabs.tabBar().setDrawBase(False)        # after documentMode (it turns the base line on again)
+        self.tabs.setStyleSheet("QTabWidget::pane{border:none;} QTabWidget::tab-bar{left:10px; border:none;} QTabBar{background:transparent; border:none;}"
+                                "QTabBar::tab{padding:1px 2px 1px 12px; margin:8px 4px 0 0; min-width:60px;}")
+        self._dgf = getattr(ui, "_dg_frame", None)  # the shared Digonto tabs: x in the corner, + after the last tab
+        if self._dgf is not None:
+            self._plus = self._dgf.plus_after_tabs(self.tabs, self.open_dialog, "Open a PDF in a new tab (Ctrl+O)")
         self.tabs.tabCloseRequested.connect(self.close_tab)
         self.tabs.currentChanged.connect(self._tab_changed)
 
@@ -2189,16 +2230,23 @@ class MainWindow(QMainWindow):
         self.centre.addWidget(self.tabs)       # 1
         self.centre.addWidget(self.batch)      # 2
 
+        self.zoom_top = QLabel("100%")       # the tool bar like the prototype: Open Save | undo redo | - 110% + | Export
+        self.zoom_top.setFixedWidth(58)
+        self.zoom_top.setAlignment(Qt.AlignCenter)
+        self.zoom_top.setStyleSheet("color:#C9B6DA; font-size:13px;")
         self.rail = ui.Rail(
-            [("new", "new", "New PDF from pictures, Word, Excel or text (Ctrl+N)", lambda: self.create_dialog()),
-             ("open", "open", "Open PDF (Ctrl+O)", self.open_dialog),
+            [("open", "open", "Open PDF (Ctrl+O)", self.open_dialog),
              ("save", "save", "Save (Ctrl+S)", lambda: self._cur() and self._cur().save()),
-             ("export", "export", "Save as / export", self.export_menu_popup),
-             ("print", "print", "Print (Ctrl+P)", self.print_current),
+             ("undo", "undo", "Undo (Ctrl+Z)", lambda: self._cur() and self._cur().undo()),
+             ("redo", "redo", "Redo (Ctrl+Shift+Z)", lambda: self._cur() and self._cur().redo()),
              None,
-             ("pen", "pen", "Add or edit text", lambda: self.tools.open_tool("text")),
-             ("pages", "pages", "Show or hide the page list", self.toggle_pages)],
+             ("zoomout", "zoomout", "Zoom out (Ctrl -)", lambda: self._cur() and self._cur().zoom_by(1 / 1.2)),
+             self.zoom_top,
+             ("zoomin", "zoomin", "Zoom in (Ctrl +)", lambda: self._cur() and self._cur().zoom_by(1.2)),
+             ("export", "export", "Save as / export", self.export_menu_popup)],
             [("settings", "settings", "Settings and help", self.settings_menu)])
+        for k in ("new", "print", "pen", "pages"):       # still used by the code, now in the menus only
+            self.rail.buttons.setdefault(k, QPushButton())
         self.rail.button("pages").setCheckable(True)
 
         self.tools = panel.ToolsPanel()
@@ -2273,6 +2321,7 @@ class MainWindow(QMainWindow):
         act(fm, "Quit (force)", "Ctrl+Shift+Q", lambda: os._exit(0))
         em = mb.addMenu("Edit")
         self.act_undo = act(em, "Undo", "Ctrl+Z", lambda: self._cur() and self._cur().undo())
+        self.act_redo = act(em, "Redo", "Ctrl+Shift+Z", lambda: self._cur() and self._cur().redo())
         act(em, "Find a tool", "Ctrl+F", self._find_tool)
         vm = mb.addMenu("View")
         act(vm, "Page list", "Ctrl+L", self.toggle_pages)
@@ -2356,9 +2405,15 @@ class MainWindow(QMainWindow):
     def _tab_changed(self, *_):
         d = self._cur()
         batch = len(self.batch.files) if self.centre.currentIndex() == 2 else 0
-        for a in (self.act_save, self.act_saveas, self.act_upload, self.act_close, self.act_undo, self.act_print):
+        for a in (self.act_save, self.act_saveas, self.act_upload, self.act_close, self.act_undo, self.act_redo,
+                  self.act_print):
             a.setEnabled(d is not None)
-        self.rail.set_enabled(["save", "print", "pen", "pages"], d is not None)
+        self.rail.set_enabled(["save", "print", "pen", "pages", "undo", "redo", "zoomin", "zoomout"], d is not None)
+        if d is not None:
+            d._zoom_text()
+        fr = getattr(self, "_dg_frame", None)
+        if fr is not None:
+            fr.set_subtitle(d.name if d else "")
         self.rail.set_enabled(["export"], d is not None or batch > 0)
         self.rail.button("pages").setChecked(bool(d and d.pages_box.isVisible()))
         self.tools.set_context(d is not None, batch, len(d.selected_pages()) if d else 0)
@@ -2749,6 +2804,8 @@ class MainWindow(QMainWindow):
         d.thumbs.itemSelectionChanged.connect(self._title_changed)
         i = self.tabs.addTab(d, d.title())
         self.tabs.setTabToolTip(i, path or "not saved yet")
+        if self._dgf is not None:
+            self._dgf.corner_close_tabs(self.tabs, self.close_tab)
         self.centre.setCurrentIndex(1)
         self.tabs.setCurrentIndex(i)
         self._tab_changed()

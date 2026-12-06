@@ -12,13 +12,14 @@ Get the newest version from the **[Releases page](https://github.com/digontodev/
 
 | System | File |
 |---|---|
-| Windows 10 / 11 (64-bit) | `Digonto-PDF-<version>-Windows-Setup.exe` |
-| macOS 13 or newer (Intel and Apple silicon) | `Digonto-PDF-<version>-macOS-x86_64.dmg` |
-| Ubuntu 24.04+ / Debian 13+ (64-bit) | `digonto-pdf_<version>_amd64.deb` |
+| Windows 10 / 11 (64-bit) | `digonto-pdf-windows.exe` |
+| macOS 13 or newer, Apple chip (M1 and newer) | `digonto-pdf-macos-mchip.dmg` |
+| macOS 13 or newer, Intel | `digonto-pdf-macos-intel.dmg` |
+| Ubuntu 24.04+ / Debian 13+ (64-bit) | `digonto-pdf-linux.deb` |
 
 - **Windows:** run the setup file. Windows may show "Windows protected your PC": click *More info* > *Run anyway* (the program is not signed yet).
-- **macOS:** open the .dmg and drag the program into Applications, then open it. The first time, macOS says it cannot verify the program (it is not signed with an Apple developer account yet): open **System Settings > Privacy & Security**, scroll down and click **Open Anyway**, then open the program again. This is needed only once. On Macs with an M chip, click *Install* if macOS asks to install Rosetta.
-- **Ubuntu / Debian:** `sudo apt install ./digonto-pdf_<version>_amd64.deb`
+- **macOS:** open the .dmg and drag the program into Applications, then open it. The first time, macOS says it cannot verify the program (it is not signed with an Apple developer account yet): open **System Settings > Privacy & Security**, scroll down and click **Open Anyway**, then open the program again. This is needed only once.
+- **Ubuntu / Debian:** `sudo apt install ./digonto-pdf-linux.deb`
 
 ## Build it yourself
 

@@ -21,13 +21,13 @@ import pdf_scan as scan
 INK, SOFT, LINE, PINK = ui.INK, ui.SOFT, ui.LINE, ui.PINK
 
 PANEL_QSS = f"""
-QFrame#dgTools {{ background: white; border-left: 1px solid {LINE}; }}
+QFrame#dgTools {{ background: transparent; border-left: 1px solid rgba(255,255,255,0.10); }}   /* glass, like the prototype */
 QFrame#dgTools QLineEdit {{ background: #F7F4FB; border: 1px solid {LINE}; border-radius: 9px;
                             padding: 7px 10px 7px 30px; font-size: 13px; }}
 QFrame#dgTools QListWidget {{ border: none; background: transparent; font-size: 13px; outline: none; }}
 QFrame#dgTools QListWidget::item {{ padding: 6px 6px; border-radius: 8px; color: {INK}; }}
-QFrame#dgTools QListWidget::item:selected {{ background: #FCE4EA; color: {INK}; }}
-QFrame#dgTools QListWidget::item:hover {{ background: #F6F0FB; }}
+QFrame#dgTools QListWidget::item:selected {{ background: rgba(255,179,71,0.16); color: #FFD08A; }}
+QFrame#dgTools QListWidget::item:hover {{ background: rgba(255,255,255,0.07); }}
 QFrame#dgTools QLabel#dgTitle {{ font-size: 15px; font-weight: 700; color: {INK}; }}
 QFrame#dgTools QLabel#dgTip {{ color: {SOFT}; font-size: 12px; }}
 QFrame#dgTools QLabel#dgField {{ color: {SOFT}; font-size: 11.5px; font-weight: 600; margin-top: 4px; }}
@@ -48,7 +48,8 @@ QFrame#dgTools QPushButton#dgPrimary {{ border: none; padding: 9px 12px; font-si
 QFrame#dgTools QPushButton#dgPrimary:hover {{ background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
     stop:0 #FF5F82, stop:1 #FFA444); }}
 QFrame#dgTools QPushButton#dgPrimary:disabled {{ background: #E9E3F0; color: #A79CB8; }}
-QFrame#dgTools QWidget#dgWhite, QFrame#dgTools QScrollArea {{ background: white; }}
+QFrame#dgTools QWidget#dgWhite, QFrame#dgTools QScrollArea {{ background: transparent; }}
+QFrame#dgTools QListWidget::item:disabled {{ color: #BBA6CF; font-size: 11px; letter-spacing: 1px; }}
 """ + ui.SHELL_QSS
 
 WHICH_LABELS = {"all": "All pages", "selected": "Selected pages", "ranges": "Page numbers …"}
