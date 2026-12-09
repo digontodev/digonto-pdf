@@ -1,7 +1,7 @@
 {
   "slug": "digonto-pdf",
   "name": "Digonto PDF",
-  "version": "4.3.1",
+  "version": "4.3.2",
   "comment": "Organise, clean up, OCR, convert, sign and protect PDF files",
   "entry": "digonto_pdf.py",
   "files": [
