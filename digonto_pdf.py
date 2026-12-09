@@ -48,7 +48,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem, QTabBar, QTabWidget, QToolButton, QVBoxLayout, QWidget)
 
 APP_NAME = "Digonto PDF"
-APP_VERSION = "4.3.0"
+APP_VERSION = "4.3.1"
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "assets")
 PDF_FILTER = "PDF files (*.pdf *.PDF)"
