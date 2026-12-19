@@ -48,7 +48,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem, QTabBar, QTabWidget, QToolButton, QVBoxLayout, QWidget)
 
 APP_NAME = "Digonto PDF"
-APP_VERSION = "4.3.8"
+APP_VERSION = "4.3.9"
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "assets")
 PDF_FILTER = "PDF files (*.pdf *.PDF)"
@@ -2973,7 +2973,8 @@ def main():
                 return True
             return False
     opener = _Opener()
-    app.installEventFilter(opener)
+    if sys.platform == "darwin":      # only macOS sends these; elsewhere a filter on every event costs speed
+        app.installEventFilter(opener)
     w = MainWindow(sys.argv[1:])
     opener.win = w
     w.show()
