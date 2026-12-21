@@ -48,7 +48,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem, QTabBar, QTabWidget, QToolButton, QVBoxLayout, QWidget)
 
 APP_NAME = "Digonto PDF"
-APP_VERSION = "4.3.10"
+APP_VERSION = "4.3.11"
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "assets")
 PDF_FILTER = "PDF files (*.pdf *.PDF)"
@@ -890,15 +890,15 @@ class TextDialog(QDialog):
         self.text = QPlainTextEdit(text)
         self.text.setMinimumSize(420, 90)
         form.addRow("Text:", self.text)
-        self.size = QSpinBox()
-        self.size.setRange(4, 200)
-        self.size.setValue(max(4, int(round(size))))
-        form.addRow("Font size:", self.size)
-        self.font = QComboBox()
+        self.size_box = QSpinBox()
+        self.size_box.setRange(4, 200)
+        self.size_box.setValue(max(4, int(round(size))))
+        form.addRow("Font size:", self.size_box)
+        self.font_box = QComboBox()
         for f in FONTS:
-            self.font.addItem(f[0])
-        self.font.setCurrentIndex(font_idx)
-        form.addRow("Font:", self.font)
+            self.font_box.addItem(f[0])
+        self.font_box.setCurrentIndex(font_idx)
+        form.addRow("Font:", self.font_box)
         self.bold = QCheckBox("Bold")
         self.bold.setChecked(bold)
         form.addRow("", self.bold)
@@ -926,10 +926,10 @@ class TextDialog(QDialog):
             self.paint_color()
 
     def values(self):
-        f = FONTS[self.font.currentIndex()]
-        return dict(text=self.text.toPlainText(), size=float(self.size.value()),
+        f = FONTS[self.font_box.currentIndex()]
+        return dict(text=self.text.toPlainText(), size=float(self.size_box.value()),
                     fontname=f[2] if self.bold.isChecked() else f[1],
-                    same_font=(self.font.currentIndex(), self.bold.isChecked()) == self._start_font,
+                    same_font=(self.font_box.currentIndex(), self.bold.isChecked()) == self._start_font,
                     color=(self.color.redF(), self.color.greenF(), self.color.blueF()))
 
 

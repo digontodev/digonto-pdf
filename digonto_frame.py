@@ -489,24 +489,32 @@ class _GlassPopups(QObject):
     def eventFilter(self, obj, ev):
         t = ev.type()
         if t == QEvent.Paint:
+            # QWidget.xxx(obj), not obj.xxx(): a dialog may name its own fields "font", "size", "rect" ... (PDF's
+            # "Change text" has self.font = QComboBox()), and a failing paint here used to crash the program on macOS
             dialog = isinstance(obj, QDialog)
             rad = DIALOG_RADIUS if dialog else MENU_RADIUS
+            w, h = QWidget.width(obj), QWidget.height(obj)
             p = QPainter(obj)
-            p.setRenderHint(QPainter.Antialiasing)
-            r = QRectF(obj.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-            path = QPainterPath()
-            path.addRoundedRect(r, rad, rad)
-            p.fillPath(path, _glass_rgba(0.95 if dialog else 0.97))
-            paint_rim(p, r, rad, rim_for(obj.width(), obj.height()) if dialog else 4)
-            if dialog and obj.windowTitle():
-                f = QFont(obj.font())
-                f.setPixelSize(13)
-                f.setBold(True)
-                p.setFont(f)
-                p.setPen(QColor(255, 255, 255, 220))
-                p.drawText(QRectF(14, 4, obj.width() - 28, DIALOG_TITLE - 2), Qt.AlignCenter,
-                           p.fontMetrics().elidedText(obj.windowTitle(), Qt.ElideRight, obj.width() - 40))
-            p.end()
+            try:
+                p.setRenderHint(QPainter.Antialiasing)
+                r = QRectF(0, 0, w, h).adjusted(0.5, 0.5, -0.5, -0.5)
+                path = QPainterPath()
+                path.addRoundedRect(r, rad, rad)
+                p.fillPath(path, _glass_rgba(0.95 if dialog else 0.97))
+                paint_rim(p, r, rad, rim_for(w, h) if dialog else 4)
+                title = QWidget.windowTitle(obj) if dialog else ""
+                if title:
+                    f = QFont(QWidget.font(obj))
+                    f.setPixelSize(13)
+                    f.setBold(True)
+                    p.setFont(f)
+                    p.setPen(QColor(255, 255, 255, 220))
+                    p.drawText(QRectF(14, 4, w - 28, DIALOG_TITLE - 2), Qt.AlignCenter,
+                               p.fontMetrics().elidedText(title, Qt.ElideRight, w - 40))
+            except Exception:                                  # noqa: BLE001 - never let painting take the program down
+                pass
+            finally:
+                p.end()
         elif t == QEvent.MouseButtonPress and ev.button() == Qt.LeftButton and isinstance(obj, QDialog) \
                 and obj.windowHandle():
             obj.windowHandle().startSystemMove()           # frameless: move it by any empty spot
