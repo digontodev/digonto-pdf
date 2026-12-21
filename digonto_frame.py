@@ -24,7 +24,7 @@ from PySide6.QtGui import (QBrush, QColor, QFont, QGuiApplication, QIcon, QLinea
                            QRegion,
                            QPixmap, QPolygonF, QRadialGradient)
 from PySide6.QtWidgets import (QAbstractButton, QApplication, QComboBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel,
-                               QMenu, QMenuBar, QProxyStyle, QPushButton, QSizePolicy, QStyledItemDelegate, QTextBrowser, QVBoxLayout,
+                               QMenu, QMenuBar, QProxyStyle, QPushButton, QSizeGrip, QSizePolicy, QStatusBar, QStyledItemDelegate, QTextBrowser, QVBoxLayout,
                                QWidget)
 
 # ------------------------------------------------------------------------------------------------ colours --
@@ -520,6 +520,28 @@ class _GlassPopups(QObject):
             obj.windowHandle().startSystemMove()           # frameless: move it by any empty spot
             return True
         return False
+
+
+class _Grip(QSizeGrip):
+    """resize corner: a small triangle of dots, like macOS"""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setFixedSize(12, 12)
+        self.setCursor(Qt.SizeFDiagCursor)
+        self.setToolTip("")
+
+    def paintEvent(self, ev):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(255, 255, 255, 90))
+        step, dot, n = 4.0, 2.0, 3
+        for row in range(n):                               # 1, 2, 3 dots: a triangle in the corner
+            for col in range(row + 1):
+                p.drawEllipse(QRectF(self.width() - 1 - dot - col * step,
+                                     self.height() - 1 - dot - (n - 1 - row) * step, dot, dot))
+        p.end()
 
 
 class _PopupStyle(QProxyStyle):
@@ -1128,12 +1150,14 @@ class Frame(QObject):
             self.win.update()
             QTimer.singleShot(0, self._shape)
         elif t == QEvent.Resize:
+            self._place_grip()
             self._shape()
             if not (self.win.isMaximized() or self.win.isFullScreen()) and \
                     rim_for(self.win.width() - 2 * self.EDGE, self.win.height() - 2 * self.EDGE) != getattr(self, "rim", 0):
                 QTimer.singleShot(0, self._margins)
         elif t == QEvent.Show:
             self.menubar_setup()
+            self._place_grip()
             QTimer.singleShot(0, self._check_blur)
             QTimer.singleShot(0, self._shape)
         elif t == QEvent.MouseMove:
@@ -1146,6 +1170,25 @@ class Frame(QObject):
         elif t == QEvent.Leave:
             self._unset_cursor()
         return False
+
+    def _place_grip(self):
+        """the same dotted resize corner in every program, tucked into the round corner (bottom right)"""
+        w = self.win
+        g = getattr(self, "grip", None)
+        if g is None:
+            g = self.grip = _Grip(w)
+        for sb in w.findChildren(QStatusBar):              # one grip only: the status bar's own square one goes
+            if sb.isSizeGripEnabled():
+                sb.setSizeGripEnabled(False)
+                m = sb.contentsMargins()
+                sb.setContentsMargins(m.left(), m.top(), m.right() + 22, m.bottom())   # text stops before the dots
+        if w.isMaximized() or w.isFullScreen():
+            g.hide()
+            return
+        inset = self.EDGE + self.RADIUS // 2 - 1          # up and left from the corner, so it sits inside the curve
+        g.move(w.width() - inset - g.width(), w.height() - inset - g.height())
+        g.show()
+        g.raise_()
 
     def _shape(self):
         """a window that got no transparency from the system (it showed a black square around the glass):
@@ -1184,6 +1227,12 @@ class Frame(QObject):
         for _ in range(1 if "PySide6.QtWebEngineCore" in sys.modules else 2):     # Browser: it was once there
             p.fillPath(path, QColor(GLASS_RGB[0], GLASS_RGB[1], GLASS_RGB[2], a))
             paint_rim(p, r, rad, getattr(self, "rim", self.RIM) if m else 0)
+            if m and MAC:     # macOS draws its own shadow around what we paint: the margin stays (almost) clear,
+                # alpha 1 so the mouse still finds the resize edge (fully clear pixels let clicks through on macOS)
+                edge = QPainterPath()
+                edge.addRoundedRect(r.adjusted(-m, -m, m, m), rad + m, rad + m)
+                p.fillPath(edge.subtracted(path), QColor(0, 0, 0, 1))
+                break                                      # once is enough there
             if m:        # a soft shadow ring in the resize margin (frameless windows get none from the desktop)
                 for i in range(1, m + 1):
                     sh = QPainterPath()
