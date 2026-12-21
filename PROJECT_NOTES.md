@@ -1,14 +1,16 @@
 # PROJECT NOTES – Digonto PDF
 
-Updated 19 Dec 2026. Context and rules: [CONTEXT.md](CONTEXT.md).
+Updated 22 Dec 2026. Context and rules: [CONTEXT.md](CONTEXT.md).
 
 ## Status
-- Version in `digonto-app.json`: **4.3.10**
+- Version in `digonto-app.json`: **4.3.11**
 - Newest published release: **v4.3.10 (2026-12-19)**
 - Builds: Linux amd64 + arm64 (.deb), Windows (.exe), macOS Intel + M chip (.dmg).
 - Shipped in DigontoOS through the apt repo (digonto-os-update).
 
 ## Last changes
+- 4.3.11 (22 Dec): macOS: no more dark square corners (no own shadow ring there, macOS draws the shadow); the same 3-row dotted resize corner in every program; dialogs can never crash the glass painting
+- 4.3.11 (22 Dec): Change text after OCR no longer closes the program on macOS (a dialog field named 'font' broke the glass painting); glass painting can never crash a program
 - 4.3.10 (19 Dec): Digonto Logo removed from the shared help texts (Logo was dropped; it lives inside Vector)
 - 4.3.9 (19 Dec): faster – no Python filter on every event any more (menus, dialogs and drop-downs are set up once through the style; the resize arrow filter only while the arrow shows), same look; the macOS file-open filter only on macOS
 - 3dc7c80 Release 4.3.7: glass rim on windows (4 px, 2 px on small ones), menus and dialogs in our glass
