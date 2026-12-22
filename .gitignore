@@ -9,3 +9,7 @@ android/.gradle/
 android/build/
 android/app/build/
 android/local.properties
+ios/*.xcodeproj/
+ios/build/
+ios/Payload/
+ios/*.ipa
