@@ -169,7 +169,7 @@ object Processing {
                     val c = px[y * w + x]
                     val l = lum(c)
                     if (l >= lim) { sr += (c shr 16) and 255; sg += (c shr 8) and 255; sb += c and 255; k++ }
-                    if (l in 70..200) mid++
+                    if (l >= lim * 3 / 10 && l <= lim * 85 / 100) mid++    // mid tones, measured against this paper
                     x += step
                 }
                 y += step
@@ -178,7 +178,7 @@ object Processing {
             paperR[i] = if (k > 0) sr.toFloat() / k else 255f
             paperG[i] = if (k > 0) sg.toFloat() / k else 255f
             paperB[i] = if (k > 0) sb.toFloat() / k else 255f
-            picture[i] = cnt > 0 && mid > cnt * 0.55             // mostly mid tones: a photo, not text on paper
+            picture[i] = cnt > 0 && mid > cnt * 0.45             // mostly mid tones: a photo, not text on paper
         }
         // cells without real paper (photos, dark areas) take the page's typical paper colour
         val lums = FloatArray(gx * gy) { (paperR[it] * 0.299f + paperG[it] * 0.587f + paperB[it] * 0.114f) }
