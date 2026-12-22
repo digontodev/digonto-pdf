@@ -19,7 +19,20 @@ permissions:
   contents: write
 
 jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Libraries (exact versions, SHA-256 checked)
+        run: python -m pip install --require-hashes -r requirements.txt
+      - name: Scan from (network scanner protocol, page corners) + clean-up keeps colours
+        run: python tests/test_scan_clean.py
+
   build:
+    needs: test
     strategy:
       fail-fast: false
       matrix:

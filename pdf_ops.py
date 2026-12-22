@@ -182,7 +182,8 @@ def op_ocr(doc, o, progress=None, stop=None):
 def op_clean(doc, o, progress=None, stop=None):
     pages = target_pages(doc, o)
     opts = dict(straighten=o.get("straighten", True), specks=o.get("specks", True), darker=o.get("darker", True),
-                white=o.get("white", True), edges=o.get("edges", True), strength=float(o.get("strength", 60)) / 100)
+                white=o.get("white", True), edges=o.get("edges", True), strength=float(o.get("strength", 60)) / 100,
+                keep_colour=o.get("keep_colour", True))
     for k, i in enumerate(pages):
         _tick(progress, stop, k / len(pages), f"Cleaning page {i + 1} of {doc.page_count}")
         scan.clean_page(doc, i, dpi=int(o.get("dpi", 200)), **opts)
@@ -591,7 +592,9 @@ TOOLS = [
     Tool("clean", "Clean up scans", "Scans", "clean", "Straighten, remove dots, white paper, dark edges away", "doc",
          [("check", "straighten", "Straighten crooked pages", True), ("check", "specks", "Remove dots and dust", True),
           ("check", "white", "Make the paper white (no shadows)", True), ("check", "darker", "Darker, sharper text", True),
-          ("check", "edges", "Remove dark scanner edges", True), ("slider", "strength", "Strength", 0, 100, 60),
+          ("check", "edges", "Remove dark scanner edges", True),
+          ("check", "keep_colour", "Keep colours (logos, photos, stamps stay as they are)", True),
+          ("slider", "strength", "Strength", 0, 100, 60),
           WHICH, RANGES], op_clean, "Clean up", preview=True),
     Tool("blank", "Remove blank pages", "Scans", "blank", "Find and delete empty pages (also empty backs of scans)", "doc",
          [("choice", "sense", "Which pages count as blank", ["Only empty pages", "Normal", "Also nearly empty pages"],

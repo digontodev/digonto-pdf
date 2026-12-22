@@ -2,6 +2,10 @@
 
 Updated 22 Dec 2026. Tick items off (`- [x]`) or remove them when done.
 
+- [x] 4.4.0: Scan from scanner (network eSCL / AirScan, Linux SANE, Windows WIA) or camera (page corners, straightened) -> PDF + OCR
+- [x] 4.4.0: Clean up scans keeps colours (logos, photos, stamps); only paper and grey text are cleaned
+- [ ] Scan: test with real scanners (HP, Canon, Epson, Brother) and on Mac/Windows; macOS USB scanners (ImageCaptureCore)
+
 - [ ] OCR: test on real scans (German, English, Bengali) on Mac and Windows
 - [ ] Acrobat-like additions still open: compare documents side by side, redaction review, form designer
 - [ ] Night Sky theme: check every area the app paints itself (not style sheets) and use the theme colours (frame SOLID/FIELD/LINE, theme_colour())

@@ -3,7 +3,6 @@
 with the language files in assets/tessdata.
 """
 import os
-import sys
 
 import numpy as np
 import pymupdf as fitz
@@ -113,6 +112,105 @@ def clean_gray(a, straighten=True, specks=True, darker=True, white=True, edges=T
     return out
 
 
+# ---------------------------------------------------------------------------------- colour clean-up --
+def page_rgb(page, dpi=200):
+    """the page as a colour picture (numpy h x w x 3, uint8)"""
+    pix = page.get_pixmap(dpi=dpi, colorspace=fitz.csRGB, alpha=False)
+    a = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.stride)[:, :pix.width * 3]
+    return a.reshape(pix.height, pix.width, 3).copy()
+
+
+def is_colour(rgb, limit=0.02):
+    """True when a page has real colour in it (a logo, a photo, a stamp), not only grey text on paper"""
+    small = rgb[::4, ::4].astype(np.int16)
+    sat = (small.max(axis=2) - small.min(axis=2))
+    return float((sat > 40).mean()) > limit
+
+
+def clean_rgb(rgb, straighten=True, specks=True, darker=True, white=True, edges=True, strength=0.6):
+    """clean a scanned page and KEEP its colours: only the paper and the grey/black text on it are cleaned.
+    Logos, photos, stamps and coloured text (and a small border around them) are not changed at all."""
+    f = rgb.astype(np.float32)
+
+    def lum_of(x):
+        return x[..., 0] * 0.299 + x[..., 1] * 0.587 + x[..., 2] * 0.114
+
+    def sat_of(x):
+        mx = x.max(axis=2)
+        return (mx - x.min(axis=2)) / np.maximum(mx, 1.0)
+    lum = lum_of(f)
+    # the paper's own tint (yellowish paper, warm light): measured on bright, nearly grey pixels
+    cand = (lum > np.percentile(lum, 50)) & (sat_of(f) < 0.25)
+    if cand.mean() > 0.05:
+        pc = np.array([np.median(f[..., c][cand]) for c in range(3)], np.float32)
+    else:
+        pc = np.percentile(f.reshape(-1, 3), 95, axis=0).astype(np.float32)
+    gain = np.clip(255.0 / np.maximum(pc, 1.0), 1.0, 2.5) if white else np.ones(3, np.float32)
+    bal = np.clip(f * gain, 0, 255)                              # what the page looks like on white paper
+    # what to protect, judged on a slightly blurred copy (so JPEG colour noise round letters does not count):
+    fb = np.stack([box_blur(bal[..., c], 2) for c in range(3)], axis=2)
+    sat_b, lum_b = sat_of(fb), lum_of(fb)
+    core = box_blur((sat_b > 0.2).astype(np.float32), 6) > 0.35           # real colour areas (not single dots)
+    colour = core | (box_blur((sat_b > 0.2).astype(np.float32), 25) > 0.3)  # ... with their holes filled
+    light = np.maximum(box_blur(lum_b, max(20, rgb.shape[1] // 6)), 1.0)  # the page's light (shadows: slow)
+    rel = lum_b / light * 255.0
+    picture = box_blur(((rel > 70) & (rel < 235)).astype(np.float32), 12) > 0.65   # photos, grey pictures
+    pic = (colour | picture).astype(np.float32)
+    whole = box_blur(pic, max(10, rgb.shape[1] // 40)) > 0.5               # grey patches inside a picture too
+    keep = (box_blur(pic, max(3, rgb.shape[1] // 150)) > 0.01) | whole
+    grey = 1.0 - np.clip(box_blur(keep.astype(np.float32), 2) * 2.0, 0.0, 1.0)  # 1 = paper/text, 0 = unchanged
+    deep = box_blur(whole.astype(np.float32), max(6, rgb.shape[1] // 80)) > 0.97       # not its outer band
+    inside = (box_blur((core | picture).astype(np.float32), 10) > 0.5) | deep    # inside a logo / photo
+    paperish = (rel > 0.82 * 255) & (sat_b < 0.08) & ~picture & ~inside & \
+        ~(box_blur((sat_b > 0.2).astype(np.float32), 1) > 0.05)            # clean paper, even right next to a logo
+    g3 = grey[..., None]
+    out = f * (1 - g3) + bal * g3                                 # paper tint away - on grey parts only
+    lum = lum_of(out)
+    if white:
+        # shadows and uneven light: evened out on the grey parts only
+        bg = box_blur(np.maximum(lum, box_blur(lum, 2)), max(8, rgb.shape[1] // 60))
+        k = np.clip(255.0 / np.maximum(bg, 1.0), 1.0, 3.0)
+        out = np.clip(out * (1.0 + (k - 1.0) * grey)[..., None], 0, 255)
+        lum = lum_of(out)
+    if darker:
+        lo = 60 + 50 * strength
+        hi = 235 - 25 * strength
+        new = np.clip((lum - lo) / max(hi - lo, 1) * 255.0, 0, 255)
+        ratio = np.where(lum > 1, new / np.maximum(lum, 1.0), 1.0)
+        out = np.clip(out * (1.0 + (ratio - 1.0) * grey)[..., None], 0, 255)
+        lum = lum_of(out)
+    res = np.where(g3 > 0, out, f).astype(np.uint8)              # colour pixels: exactly the original
+    sure = grey > 0.95
+    res[((lum > 225) & sure) | paperish] = 255                    # paper: pure white
+    if specks:
+        gl = lum.astype(np.uint8)
+        clean = despeckle(gl, 1 if strength < 0.5 else 2)
+        res[(clean == 255) & (gl < 128) & sure] = 255               # lonely grey dots only
+    if edges:
+        h, w = lum.shape
+        m = max(4, int(min(h, w) * 0.06))
+        dark = (lum < 110) & sure
+        for ys, xs in ((slice(0, m), slice(None)), (slice(h - m, h), slice(None)),
+                       (slice(None), slice(0, m)), (slice(None), slice(w - m, w))):
+            band = dark[ys, xs]
+            lines = band.mean(axis=1 if ys != slice(None) else 0) > 0.6
+            sub = res[ys, xs]
+            if ys != slice(None):
+                sub[lines, :] = 255
+            else:
+                sub[:, lines] = 255
+    if straighten:
+        ang = skew_angle(lum.astype(np.uint8))
+        if abs(ang) >= 0.05:
+            res = np.stack([rotate_gray(res[..., c], -ang) for c in range(3)], axis=2)
+    return res
+
+
+def rgb_to_jpeg(a, quality=85):
+    pix = fitz.Pixmap(fitz.csRGB, a.shape[1], a.shape[0], np.ascontiguousarray(a).tobytes(), False)
+    return pix.tobytes("jpeg", jpg_quality=quality)
+
+
 def gray_to_png(a):
     pix = fitz.Pixmap(fitz.csGRAY, a.shape[1], a.shape[0], np.ascontiguousarray(a).tobytes(), False)
     return pix.tobytes("png")
@@ -128,8 +226,14 @@ def clean_page(doc, pno, dpi=200, **opts):
     page = doc[pno]
     rect = page.rect
     rot = page.rotation
-    a = clean_gray(page_gray(page, dpi), **opts)
-    data = gray_to_jpeg(a) if opts.get("small", True) else gray_to_png(a)
+    small = opts.pop("small", True)
+    keep = opts.pop("keep_colour", True)
+    rgb = page_rgb(page, dpi) if keep else None
+    if rgb is not None and is_colour(rgb):        # logos, photos, stamps: cleaned, but their colours stay
+        data = rgb_to_jpeg(clean_rgb(rgb, **opts))
+    else:
+        a = clean_gray(page_gray(page, dpi), **opts)
+        data = gray_to_jpeg(a) if small else gray_to_png(a)
     doc.delete_page(pno)
     new = doc.new_page(pno, width=rect.width, height=rect.height)
     new.insert_image(new.rect, stream=data)

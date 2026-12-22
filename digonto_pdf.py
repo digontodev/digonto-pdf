@@ -48,7 +48,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem, QTabBar, QTabWidget, QToolButton, QVBoxLayout, QWidget)
 
 APP_NAME = "Digonto PDF"
-APP_VERSION = "4.3.13"
+APP_VERSION = "4.4.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "assets")
 PDF_FILTER = "PDF files (*.pdf *.PDF)"
@@ -2201,7 +2201,8 @@ class MainWindow(QMainWindow):
 
         self.home = ui.StartScreen(
             "Open, edit and fix your PDFs - all on this computer",
-            [("Add files", "new", self.open_dialog, True), ("Add folder", "open", self.add_folder, False)],
+            [("Add files", "new", self.open_dialog, True), ("Add folder", "open", self.add_folder, False),
+             ("Scan", "ocr", self.scan_dialog, False)],
             "or drop PDF files here", recent_pdfs, self.open_path)
 
         self.tabs = QTabWidget()
@@ -2307,6 +2308,7 @@ class MainWindow(QMainWindow):
         self.recent_menu = fm.addMenu("Open recent")
         self.recent_menu.aboutToShow.connect(self._fill_recent)
         act(fm, "Create PDF...", "Ctrl+N", lambda: self.create_dialog())
+        act(fm, "Scan from scanner or camera...", "Ctrl+Shift+N", self.scan_dialog)
         fm.addSeparator()
         self.act_save = act(fm, "Save", "Ctrl+S", lambda: self._cur() and self._cur().save())
         self.act_saveas = act(fm, "Save as...", "Ctrl+Shift+S", lambda: self._cur() and self._cur().save(True))
@@ -2838,6 +2840,15 @@ class MainWindow(QMainWindow):
         if dlg.exec() == QDialog.Accepted:
             for name, data in dlg.results:
                 self.add_doc(fitz.open(stream=data, filetype="pdf"), None, name, True)
+
+    def scan_dialog(self):
+        import pdf_scanui
+        dlg = pdf_scanui.ScanDialog(self)
+        if dlg.exec() == QDialog.Accepted and dlg.result:
+            try:
+                self.add_doc(fitz.open(stream=dlg.result, filetype="pdf"), None, pdf_scanui.stamp_name(), True)
+            except Exception as e:  # noqa: BLE001
+                QMessageBox.warning(self, "Scan", f"Could not open the scanned PDF.\n{e}")
 
     def two_sides(self):
         import digonto_sides
