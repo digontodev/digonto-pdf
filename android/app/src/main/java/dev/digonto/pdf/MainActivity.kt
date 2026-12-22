@@ -80,6 +80,7 @@ class MainActivity : AppCompatActivity() {
         scroll.addView(col)
         root.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
         setContentView(root)
+        if (savedInstanceState == null) Splash.show(this, "Digonto PDF")
         handleIntent(intent)
     }
 
