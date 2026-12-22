@@ -39,6 +39,7 @@ jobs:
         include:
           - os: ubuntu-24.04      # the Qt libraries need Ubuntu 24.04 / Debian 13 or newer
           - os: ubuntu-24.04-arm  # ARM Linux (Digonto OS on Apple silicon in UTM, ARM PCs, Raspberry Pi 5)
+          - os: windows-11-arm    # Windows on ARM (Snapdragon laptops, Windows 11 in Parallels / UTM on Apple silicon)
           - os: windows-latest
           - os: macos-15-intel    # Intel Macs
           - os: macos-15          # Apple chip Macs (M1 and newer): native, no Rosetta (Rosetta goes away from macOS 28)
@@ -61,6 +62,7 @@ jobs:
           python -m pip install --upgrade pip
           REQ=src/digonto-pdf/requirements.txt
           if [ "$RUNNER_OS" = "macOS" ] && [ "$RUNNER_ARCH" = "X64" ] && [ -f src/digonto-pdf/requirements-macos-intel.txt ]; then REQ=src/digonto-pdf/requirements-macos-intel.txt; fi
+          if [ "$RUNNER_OS" = "Windows" ] && [ "$RUNNER_ARCH" = "ARM64" ] && [ -f src/digonto-pdf/requirements-windows-arm64.txt ]; then REQ=src/digonto-pdf/requirements-windows-arm64.txt; fi
           python -m pip install --require-hashes -r "$REQ"
           python -m pip install pyinstaller==6.22.3
       - name: Inno Setup (Windows installer maker)
@@ -76,7 +78,7 @@ jobs:
           N="${{ github.event.repository.name }}"
           for f in dist/*; do
             case "$f" in
-              *.exe) mv "$f" "dist/$N-windows.exe" ;;
+              *.exe) if [ "$RUNNER_ARCH" = "ARM64" ]; then mv "$f" "dist/$N-windows-arm64.exe"; else mv "$f" "dist/$N-windows.exe"; fi ;;
               *.dmg) if [ "$RUNNER_ARCH" = "ARM64" ]; then mv "$f" "dist/$N-macos-mchip.dmg"; else mv "$f" "dist/$N-macos-intel.dmg"; fi ;;
               *.deb) if [ "$RUNNER_ARCH" = "ARM64" ]; then mv "$f" "dist/$N-linux-arm64.deb"; else mv "$f" "dist/$N-linux.deb"; fi ;;
             esac
@@ -147,7 +149,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           body: |
             Offline installers - no account, no internet needed.
-            - Windows 10/11: `-windows.exe`
+            - Windows 10/11: `-windows.exe` (Intel/AMD), `-windows-arm64.exe` (Windows 11 on ARM)
             - macOS 13 or newer: `-macos-mchip.dmg` for Apple chip Macs (M1 and newer), `-macos-intel.dmg` for Intel Macs
               First start: System Settings > Privacy & Security > Open Anyway (not signed by Apple yet).
             - Ubuntu 24.04+ / Debian 13+: `-linux.deb` (Intel/AMD), `-linux-arm64.deb` (ARM)
