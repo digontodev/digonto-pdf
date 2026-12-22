@@ -33,3 +33,14 @@ Updated 22 Dec 2026. Context and rules: [CONTEXT.md](CONTEXT.md).
 ## Where work happens
 Razaur works in 3 chats of the Claude project "Digonto": **DigontoOS and PC**, **apps** (this repo's changes), and one more.
 Project docs: `claude/digonto-apps-handoff.md`, `claude/digonto-next-chat-2026-12-16.md`.
+
+## 4.4.0 (22 Dec 2026)
+- **Scan from …** (File menu, Ctrl+Shift+N, and the "Scan" button on the start screen): `pdf_acquire.py` (no Qt) +
+  `pdf_scanui.py` (window). Network scanners via eSCL/AirScan found by mDNS (own small DNS parser, no extra
+  library), or by address; Linux USB via SANE `scanimage` (sane-utils is now a .deb dependency); Windows USB via WIA
+  (PowerShell COM); camera via Qt Multimedia, page corners found (brightest area's extreme points), straightened with
+  QTransform.quadToQuad. Pages -> PDF at real size (scanner dpi) or paper size (camera) -> clean-up -> OCR.
+- **Clean-up keeps colours**: `pdf_scan.clean_rgb` (used by the Clean up tool when the page has colour; option
+  "Keep colours", on by default). Paper tint, shadows, specks and dark edges are cleaned only on paper and grey text;
+  colour areas, photos (also grey patches inside them) and their edges stay exactly as they were.
+- Test: `tests/test_scan_clean.py` (runs before the installers are built).

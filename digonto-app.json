@@ -1,7 +1,7 @@
 {
   "slug": "digonto-pdf",
   "name": "Digonto PDF",
-  "version": "4.3.13",
+  "version": "4.4.0",
   "comment": "Organise, clean up, OCR, convert, sign and protect PDF files",
   "entry": "digonto_pdf.py",
   "files": [
@@ -9,6 +9,8 @@
     "pdf_ops.py",
     "pdf_panel.py",
     "pdf_scan.py",
+    "pdf_scanui.py",
+    "pdf_acquire.py",
     "pdf_safe.py",
     "digonto_convert.py",
     "digonto_ui.py",
@@ -22,7 +24,8 @@
   "check": "import PySide6.QtWidgets, PySide6.QtSvg, pymupdf, numpy",
   "needs_tk": false,
   "apt": [
-    "libxcb-cursor0"
+    "libxcb-cursor0",
+    "sane-utils"
   ],
   "macos_min": 13,
   "categories": "Office;Graphics;Utility;",

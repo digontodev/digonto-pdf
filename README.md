@@ -4,6 +4,10 @@ Create, shrink, organize, sign and edit PDF files
 
 This program is also inside [Digonto Studio](https://github.com/digontodev/digonto-studio), the download with every Digonto program.
 
+**New in 4.4:** *Scan from …* - scan straight into a PDF from a network scanner (no driver needed for most
+printers with a scanner), a USB scanner (Linux / Windows) or a camera, with searchable text (OCR). *Clean up scans*
+now keeps the colours of logos, photos and stamps.
+
 Part of the **Digonto** programs - [digonto.dev](https://digonto.dev). Works completely offline: no account, no internet, no tracking.
 
 ## Download
