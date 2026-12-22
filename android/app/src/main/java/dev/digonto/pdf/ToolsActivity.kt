@@ -41,25 +41,16 @@ class ToolsActivity : AppCompatActivity() {
 
     private class T(val key: String, val title: String, val group: String, val about: String)
 
+    // only what people need on a phone; the desktop app has the full set
     private val list = listOf(
-        T("split", "Split", "Organise", "Every page on its own, every N pages, or by ranges - with your own file name"),
-        T("merge", "Merge", "Organise", "Put other PDFs after this one"),
-        T("organise", "Organise pages", "Organise", "Move, turn and delete pages"),
-        T("rotate", "Rotate", "Organise", "Turn pages"),
-        T("remove", "Remove pages", "Organise", "Delete the pages you don't need"),
-        T("extract", "Extract pages", "Organise", "Save some pages as a new PDF"),
-        T("numbers", "Page numbers", "Organise", "Number every page"),
-        T("clean", "Clean up scans", "Scans", "Paper white, text dark - colours kept"),
-        T("blank", "Remove blank pages", "Scans", "Also empty backs of scans"),
-        T("compress", "Compress", "Scans", "Make the file smaller"),
-        T("images", "PDF to images", "Convert", "Every page as a picture"),
-        T("text", "PDF to text", "Convert", "All text as a .txt file"),
-        T("sign", "Sign", "Edit & sign", "Draw your signature and put it on a page"),
-        T("watermark", "Watermark", "Edit & sign", "Text across the pages"),
-        T("lock", "Add password", "Security", "Nobody can open it without the password"),
-        T("unlock", "Remove password", "Security", "Save it without the password"),
-        T("pictures", "Extract images", "More", "Save every picture inside the PDF"),
-        T("info", "Document info", "More", "Pages, size, title, author")
+        T("split", "Split", "Pages", "Every page on its own, every N pages, or by ranges - with your own file name"),
+        T("merge", "Merge", "Pages", "Put other PDFs after this one"),
+        T("organise", "Organise pages", "Pages", "Move, turn and delete pages"),
+        T("compress", "Compress", "Share", "Make the file smaller for WhatsApp or email"),
+        T("images", "PDF to images", "Share", "Every page as a picture"),
+        T("sign", "Sign", "Sign & protect", "Draw your signature and put it on a page"),
+        T("lock", "Add password", "Sign & protect", "Nobody can open it without the password"),
+        T("unlock", "Remove password", "Sign & protect", "Save it without the password")
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
