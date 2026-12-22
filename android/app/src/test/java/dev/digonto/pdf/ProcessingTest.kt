@@ -83,6 +83,16 @@ class ProcessingTest {
         assertEquals(PdfWriter.LETTER_W to PdfWriter.LETTER_H, PdfWriter.pageSize(100, 200, true))
     }
 
+    @Test
+    fun liveCameraCornersAreTurnedUpright() {
+        // the camera gives the picture turned: a point at the top-left of the sensor is top-right when upright (90)
+        val sensor = floatArrayOf(0.1f, 0.2f, 0.9f, 0.2f, 0.9f, 0.8f, 0.1f, 0.8f)
+        val up = Processing.turnCorners(sensor, 90)
+        val want = floatArrayOf(0.2f, 0.1f, 0.8f, 0.1f, 0.8f, 0.9f, 0.2f, 0.9f)
+        for (i in 0 until 8) assertEquals(want[i], up[i], 0.001f)
+        assertEquals(sensor.toList(), Processing.turnCorners(sensor, 0).toList())
+    }
+
     private fun inside(p: Array<FloatArray>, x: Float, y: Float): Boolean {
         var c = false
         var j = p.size - 1

@@ -71,6 +71,9 @@ class ViewerActivity : AppCompatActivity() {
         val count = renderer!!.pageCount
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFFE9E3F1.toInt()) }
         val bar = header(name, if (count == 1) "1 page" else "$count pages") { finish() }
+        headerAction(bar, "Tools") {
+            startActivity(Intent(this, ToolsActivity::class.java).setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        }
         headerAction(bar, "Share") { share() }
         headerAction(bar, "Save copy") { saveCopy.launch(name) }
         root.addView(bar)

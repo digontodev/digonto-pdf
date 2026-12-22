@@ -14,7 +14,10 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.camera.core.AspectRatio
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
@@ -25,6 +28,8 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.Executors
+import kotlin.math.abs
 
 /** the camera: take as many pages as you like, then Done */
 class ScanActivity : AppCompatActivity() {
@@ -36,6 +41,15 @@ class ScanActivity : AppCompatActivity() {
     private var capture: ImageCapture? = null
     private var busy = false
     private var flash = false
+    private lateinit var outline: OutlineView
+    private lateinit var autoBtn: TextView
+    private lateinit var hint: TextView
+    private var auto = true
+    private val analysisThread = Executors.newSingleThreadExecutor()
+    private var steadySince = 0L
+    private var lastLive: FloatArray? = null
+    private var needMove = false          // after an automatic picture: wait for the next page
+    private var lastShot = 0L
 
     private val askCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) startCamera() else {
@@ -54,6 +68,16 @@ class ScanActivity : AppCompatActivity() {
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         preview = PreviewView(this).apply { scaleType = PreviewView.ScaleType.FIT_CENTER }
         root.addView(preview, FrameLayout.LayoutParams(MATCH, MATCH))
+        outline = OutlineView(this)
+        root.addView(outline, FrameLayout.LayoutParams(MATCH, MATCH))
+        hint = TextView(this).apply {
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            setPadding(dp(14), dp(7), dp(14), dp(7))
+            background = GradientDrawable().apply { cornerRadius = dpf(16f); setColor(0x88000000.toInt()) }
+            text = "Hold the phone over the page"
+        }
+        root.addView(hint, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply { topMargin = dp(76) })
 
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -62,6 +86,9 @@ class ScanActivity : AppCompatActivity() {
         }
         top.addView(glassButton("✕ Close") { finish() })
         top.addView(android.view.View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        autoBtn = glassButton("Auto: on") { toggleAuto() }
+        top.addView(autoBtn)
+        top.addView(android.view.View(this).lp(dp(8), 1))
         flashBtn = glassButton("Light: off") { toggleFlash() }
         top.addView(flashBtn)
         top.addView(android.view.View(this).lp(dp(8), 1))
@@ -123,19 +150,86 @@ class ScanActivity : AppCompatActivity() {
         val future = ProcessCameraProvider.getInstance(this)
         future.addListener({
             val provider = future.get()
-            val pv = Preview.Builder().build().also { it.setSurfaceProvider(preview.surfaceProvider) }
+            @Suppress("DEPRECATION")
+            val pv = Preview.Builder().setTargetAspectRatio(AspectRatio.RATIO_4_3).build()
+                .also { it.setSurfaceProvider(preview.surfaceProvider) }
+            @Suppress("DEPRECATION")
             val ic = ImageCapture.Builder()
+                .setTargetAspectRatio(AspectRatio.RATIO_4_3)
                 .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
                 .setFlashMode(ImageCapture.FLASH_MODE_OFF)
                 .build()
             capture = ic
+            @Suppress("DEPRECATION")
+            val an = ImageAnalysis.Builder()
+                .setTargetAspectRatio(AspectRatio.RATIO_4_3)
+                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .build()
+            an.setAnalyzer(analysisThread) { img -> analyse(img) }
             try {
                 provider.unbindAll()
-                provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, pv, ic)
+                provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, pv, ic, an)
             } catch (e: Exception) {
                 Toast.makeText(this, "The camera could not start: ${e.message}", Toast.LENGTH_LONG).show()
             }
         }, ContextCompat.getMainExecutor(this))
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        analysisThread.shutdown()
+    }
+
+    /** about 8 times a second: find the page in the camera picture (small grey copy) and draw its outline */
+    private fun analyse(img: ImageProxy) {
+        try {
+            val plane = img.planes[0]
+            val buf = plane.buffer
+            val rs = plane.rowStride
+            val step = maxOf(1, img.width / 240)
+            val w = img.width / step
+            val h = img.height / step
+            val g = IntArray(w * h)
+            for (y in 0 until h) {
+                val row = y * step * rs
+                for (x in 0 until w) g[y * w + x] = buf.get(row + x * step).toInt() and 255
+            }
+            val found = Processing.findCornersGray(g, w, h)?.let { Processing.turnCorners(it, img.imageInfo.rotationDegrees) }
+            runOnUiThread { onLive(found) }
+        } catch (e: Exception) {
+        } finally {
+            img.close()
+        }
+    }
+
+    private fun onLive(c: FloatArray?) {
+        val now = System.currentTimeMillis()
+        val prev = lastLive
+        val smooth = if (c != null && prev != null) FloatArray(8) { prev[it] * 0.5f + c[it] * 0.5f } else c
+        val moved = c == null || prev == null || (0 until 8).any { abs(c[it] - prev[it]) > 0.025f }
+        lastLive = smooth
+        outline.corners = smooth
+        if (c == null) {
+            steadySince = 0; needMove = false
+            hint.text = "Hold the phone over the page"
+            return
+        }
+        if (moved) { steadySince = now; if (needMove && now - lastShot > 1500) needMove = false }
+        if (!auto) { hint.text = "Page found - press the button"; return }
+        if (needMove) { hint.text = "Done - next page"; return }
+        val held = now - steadySince
+        hint.text = if (held < 400) "Page found - hold still" else "Hold still …"
+        outline.progress = (held / 1300f).coerceIn(0f, 1f)
+        if (held > 1300 && !busy && now - lastShot > 2500) {
+            lastShot = now; needMove = true; outline.progress = 0f
+            takePage()
+        }
+    }
+
+    private fun toggleAuto() {
+        auto = !auto
+        autoBtn.text = if (auto) "Auto: on" else "Auto: off"
+        outline.progress = 0f
     }
 
     private fun toggleFlash() {
@@ -154,7 +248,11 @@ class ScanActivity : AppCompatActivity() {
             object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(output: ImageCapture.OutputFileResults) {
                     lifecycleScope.launch {
-                        withContext(Dispatchers.Default) { Session.add(f) }
+                        val live = lastLive?.copyOf()
+                        withContext(Dispatchers.Default) {
+                            val p = Session.add(f)
+                            if (p.corners.contentEquals(Processing.defaultCorners()) && live != null) p.corners = live
+                        }
                         busy = false
                         refresh()
                     }
@@ -190,3 +288,42 @@ class ScanActivity : AppCompatActivity() {
         finish()
     }
 }
+
+/** the live page outline over the camera picture (4:3, fitted in the middle like the preview) */
+class OutlineView(ctx: android.content.Context) : android.view.View(ctx) {
+    var corners: FloatArray? = null
+        set(v) { field = v; invalidate() }
+    var progress = 0f
+        set(v) { field = v; invalidate() }
+    private val line = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE; strokeWidth = ctx.dpf(3f); color = Dg.AMBER; strokeJoin = android.graphics.Paint.Join.ROUND
+    }
+    private val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0x33FF6F8E }
+    private val done = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE; strokeWidth = ctx.dpf(5f); color = Dg.ROSE; strokeCap = android.graphics.Paint.Cap.ROUND
+    }
+
+    override fun onDraw(c: android.graphics.Canvas) {
+        val k = corners ?: return
+        // the camera picture is 3:4 (portrait), fitted into the view
+        val ar = 3f / 4f
+        var w = width.toFloat(); var h = w / ar
+        if (h > height) { h = height.toFloat(); w = h * ar }
+        val l = (width - w) / 2; val t = (height - h) / 2
+        val path = android.graphics.Path()
+        for (i in 0 until 4) {
+            val x = l + k[2 * i] * w; val y = t + k[2 * i + 1] * h
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        path.close()
+        c.drawPath(path, fill)
+        c.drawPath(path, line)
+        if (progress > 0f) {
+            val pm = android.graphics.PathMeasure(path, true)
+            val part = android.graphics.Path()
+            pm.getSegment(0f, pm.length * progress, part, true)
+            c.drawPath(part, done)
+        }
+    }
+}
+

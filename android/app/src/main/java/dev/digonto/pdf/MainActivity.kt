@@ -28,6 +28,10 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val pickForTools = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) startActivity(Intent(this, ToolsActivity::class.java).setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+    }
+
     private val pickPictures = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         if (uris.isNotEmpty()) picturesToReview(uris)
     }
@@ -54,6 +58,8 @@ class MainActivity : AppCompatActivity() {
         row.addView(android.view.View(this).lp(dp(10), 1))
         row.addView(plainButton("Open a PDF") { openPdf.launch(arrayOf("application/pdf")) }.lp(0, WRAP, 1f))
         col.addView(row)
+        col.addView(plainButton("PDF tools - split, merge, sign, compress …") { pickForTools.launch(arrayOf("application/pdf")) }
+            .lp(MATCH, WRAP).apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(10) })
         col.addView(TextView(this).apply {
             text = "Recent"
             textSize = 15f

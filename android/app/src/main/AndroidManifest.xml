@@ -41,6 +41,9 @@
             android:screenOrientation="portrait" android:theme="@style/Theme.Digonto.Dark" />
         <activity android:name=".ReviewActivity" android:exported="false" />
         <activity android:name=".ViewerActivity" android:exported="false" />
+        <activity android:name=".ToolsActivity" android:exported="false" />
+        <activity android:name=".OrganiseActivity" android:exported="false" />
+        <activity android:name=".SignActivity" android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

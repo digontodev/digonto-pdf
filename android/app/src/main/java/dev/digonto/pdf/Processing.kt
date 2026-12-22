@@ -50,9 +50,15 @@ object Processing {
      * Returns 8 numbers 0..1: top-left x,y, top-right, bottom-right, bottom-left - or null when no clear page.
      */
     fun findCorners(px: IntArray, w: Int, h: Int): FloatArray? {
+        if (w * h < 100) return null
+        return findCornersGray(IntArray(w * h) { lum(px[it]) }, w, h)
+    }
+
+    /** the same on brightness values 0..255 (the camera's live picture gives these directly) */
+    fun findCornersGray(gray: IntArray, w: Int, h: Int): FloatArray? {
         val n = w * h
         if (n < 100) return null
-        var g = IntArray(n) { lum(px[it]) }
+        var g = gray
         g = boxBlur(boxBlur(g, w, h), w, h)
         val hist = IntArray(256)
         for (v in g) hist[v]++
@@ -98,6 +104,34 @@ object Processing {
             (tl % w) / fw, (tl / w) / fh, (tr % w) / fw, (tr / w) / fh,
             (br % w) / fw, (br / w) / fh, (bl % w) / fw, (bl / w) / fh
         )
+    }
+
+    /** put 4 points (x,y pairs, any order) in the order top-left, top-right, bottom-right, bottom-left */
+    fun order(c: FloatArray): FloatArray {
+        var tl = 0; var tr = 0; var br = 0; var bl = 0
+        for (i in 0 until 4) {
+            val s = c[2 * i] + c[2 * i + 1]; val d = c[2 * i] - c[2 * i + 1]
+            if (s < c[2 * tl] + c[2 * tl + 1]) tl = i
+            if (s > c[2 * br] + c[2 * br + 1]) br = i
+            if (d > c[2 * tr] - c[2 * tr + 1]) tr = i
+            if (d < c[2 * bl] - c[2 * bl + 1]) bl = i
+        }
+        return floatArrayOf(c[2 * tl], c[2 * tl + 1], c[2 * tr], c[2 * tr + 1], c[2 * br], c[2 * br + 1], c[2 * bl], c[2 * bl + 1])
+    }
+
+    /** corners found in a camera frame that the camera delivers turned by [deg] (0/90/180/270) -> upright */
+    fun turnCorners(c: FloatArray, deg: Int): FloatArray {
+        val o = FloatArray(8)
+        for (i in 0 until 4) {
+            val x = c[2 * i]; val y = c[2 * i + 1]
+            when (((deg % 360) + 360) % 360) {
+                90 -> { o[2 * i] = 1 - y; o[2 * i + 1] = x }
+                180 -> { o[2 * i] = 1 - x; o[2 * i + 1] = 1 - y }
+                270 -> { o[2 * i] = y; o[2 * i + 1] = 1 - x }
+                else -> { o[2 * i] = x; o[2 * i + 1] = y }
+            }
+        }
+        return order(o)
     }
 
     /** the whole picture with a small margin (when no page was found) */
