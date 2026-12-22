@@ -153,3 +153,9 @@ jobs:
             - Ubuntu 24.04+ / Debian 13+: `-linux.deb` (Intel/AMD), `-linux-arm64.deb` (ARM)
             - Android 10 or newer: `-android.apk` (scan with the camera into PDF, open and share PDFs)
           files: dist/*
+
+  tidy:
+    needs: release
+    uses: ./.github/workflows/tidy.yml
+    permissions:
+      contents: write
