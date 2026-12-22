@@ -3,12 +3,13 @@
 Updated 22 Dec 2026. Context and rules: [CONTEXT.md](CONTEXT.md).
 
 ## Status
-- Version in `digonto-app.json`: **4.3.12**
+- Version in `digonto-app.json`: **4.3.13**
 - Newest published release: **v4.3.10 (2026-12-19)**
 - Builds: Linux amd64 + arm64 (.deb), Windows (.exe), macOS Intel + M chip (.dmg).
 - Shipped in DigontoOS through the apt repo (digonto-os-update).
 
 ## Last changes
+- 4.3.13 (22 Dec): Digonto OS themes reach every colour of the style sheets and the palette (work areas, fields, lines; other purples move to the theme's hue), not only the accents.
 - 4.3.12 (22 Dec): liquid glass - shiny glass buttons, calm glass scroll bars with round arrow buttons, glass-ball window buttons; on Digonto OS the window glass, colours and the app's logo follow the theme (Dusk / Night Sky) and the program restarts itself in the new theme (not while there are unsaved changes)
 - 4.3.11 (22 Dec): macOS: no more dark square corners (no own shadow ring there, macOS draws the shadow); the same 3-row dotted resize corner in every program; dialogs can never crash the glass painting
 - 4.3.11 (22 Dec): Change text after OCR no longer closes the program on macOS (a dialog field named 'font' broke the glass painting); glass painting can never crash a program
