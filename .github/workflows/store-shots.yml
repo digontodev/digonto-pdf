@@ -1,0 +1,47 @@
+name: Store screenshots
+# Installs the newest Android APK of every Digonto phone app on an emulator and takes screenshots for the app stores.
+# The pictures are pushed to the branch "store-shots" (store/<app>-<n>.png).
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: The newest APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p apk
+          for a in pdf video sync qr notes audio player images ssh write sheets mail; do
+            gh release download -R digontodev/digonto-$a -p "digonto-$a-android.apk" -D apk || echo "no apk for $a"
+          done
+          ls -la apk
+          # a little music and a picture so Player and Images have something to show
+          sudo apt-get -qq install -y ffmpeg >/dev/null
+          ffmpeg -loglevel error -f lavfi -i "sine=frequency=440:duration=20" -metadata title="Morning in Köln" -metadata artist="Digonto" -b:a 128k apk/morning.mp3
+          ffmpeg -loglevel error -f lavfi -i "sine=frequency=660:duration=25" -metadata title="Rhine at sunset" -metadata artist="Digonto" -b:a 128k apk/rhine.mp3
+          ffmpeg -loglevel error -f lavfi -i "sine=frequency=330:duration=30" -metadata title="Evening walk" -metadata artist="Digonto" -b:a 128k apk/evening.mp3
+      - name: Emulator + screenshots
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash .github/store-shots.sh
+      - name: Push the pictures
+        run: |
+          git config user.name "Digonto"; git config user.email "digontodev@proton.me"
+          git checkout --orphan store-shots-out
+          git rm -rfq . >/dev/null
+          git add store && git commit -qm "Store screenshots $(date -u +%F)" && git push -f origin HEAD:store-shots-out
