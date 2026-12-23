@@ -161,6 +161,7 @@ struct HomeView: View {
     @State private var importing = false
     @State private var open: URL?
     @State private var message: String?
+    @State private var showTools = false
 
     var body: some View {
         NavigationStack {
@@ -178,6 +179,7 @@ struct HomeView: View {
                         PhotosPicker(selection: $picks, matching: .images) { plain("Pictures to PDF") }
                         Button { importing = true } label: { plain("Open a PDF") }
                     }
+                    Button { showTools = true } label: { plain("PDF tools - merge, split, sign, compress …") }
                     Text("Your PDFs").font(.headline).foregroundColor(Dg.ink).padding(.top, 14)
                     if library.files.isEmpty {
                         Text("Scans and opened PDFs show up here (also in the Files app: On My iPhone › Digonto PDF).")
@@ -206,6 +208,7 @@ struct HomeView: View {
             }
             .background(Dg.paper.ignoresSafeArea())
             .navigationDestination(item: $open) { u in ViewerView(url: u) }
+            .navigationDestination(isPresented: $showTools) { ToolsView() }
         }
         .fullScreenCover(isPresented: $scanning) {
             DocumentScanner { imgs in
