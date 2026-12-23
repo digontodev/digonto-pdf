@@ -25,7 +25,7 @@ jobs:
           done
           ls -la apk
           # a little music and a picture so Player and Images have something to show
-          sudo apt-get -qq install -y ffmpeg >/dev/null
+          sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg >/dev/null
           ffmpeg -loglevel error -f lavfi -i "sine=frequency=440:duration=20" -metadata title="Morning in Köln" -metadata artist="Digonto" -b:a 128k apk/morning.mp3
           ffmpeg -loglevel error -f lavfi -i "sine=frequency=660:duration=25" -metadata title="Rhine at sunset" -metadata artist="Digonto" -b:a 128k apk/rhine.mp3
           ffmpeg -loglevel error -f lavfi -i "sine=frequency=330:duration=30" -metadata title="Evening walk" -metadata artist="Digonto" -b:a 128k apk/evening.mp3
