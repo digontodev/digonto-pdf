@@ -25,13 +25,15 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Digonto PDF
         INFOPLIST_KEY_NSCameraUsageDescription: "Digonto PDF uses the camera only to scan pages. Nothing leaves your phone."
         INFOPLIST_KEY_UISupportsDocumentBrowser: NO
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait"
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
     info:
       path: DigontoPDF/Info.plist
       properties:
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+          UIImageName: LaunchLogo
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         CFBundleDocumentTypes:
