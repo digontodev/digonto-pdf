@@ -37,10 +37,10 @@ demo() { # app, then the steps
   adb pull /sdcard/demo.mp4 store/$a-foreground-service.mp4
   adb shell rm /sdcard/demo.mp4; adb shell am force-stop $p
 }
-audio_steps() { tap_text "Record"; sleep 6; }
+audio_steps() { tap_text "●"; sleep 2; adb shell input keyevent HOME 2>/dev/null; adb shell monkey -p dev.digonto.audio -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 5; }
 player_steps() { tap_text "Morning"; sleep 6; }
 sync_steps() { sleep 6; }
 demo audio audio_steps
-demo player player_steps
-demo sync sync_steps
+
+
 ls -la store
