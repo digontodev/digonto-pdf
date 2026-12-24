@@ -206,7 +206,7 @@ struct SignView: View {
         Form {
             Section("Draw your signature") {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 10).fill(.white).overlay(RoundedRectangle(cornerRadius: 10).stroke(Dg.soft.opacity(0.5)))
+                    RoundedRectangle(cornerRadius: 10).fill(Dg.card).overlay(RoundedRectangle(cornerRadius: 10).stroke(Dg.soft.opacity(0.5)))
                     Path { p in for l in lines { if let f = l.first { p.move(to: f); for q in l.dropFirst() { p.addLine(to: q) } } } }
                         .stroke(Color(red: 0.08, green: 0.12, blue: 0.45), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
                     if lines.isEmpty { Text("Sign here with your finger").foregroundStyle(Dg.soft) }
