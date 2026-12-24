@@ -159,7 +159,7 @@ class MainActivity : AppCompatActivity() {
                 setPadding(dp(14), dp(13), dp(14), dp(13))
                 background = GradientDrawable().apply {
                     cornerRadius = dpf(12f)
-                    setColor(Color.WHITE)
+                    setColor(Dg.CARD)
                     setStroke(dp(1), 0xFFE5DDEF.toInt())
                 }
                 setOnClickListener { openViewer(Uri.parse(u)) }

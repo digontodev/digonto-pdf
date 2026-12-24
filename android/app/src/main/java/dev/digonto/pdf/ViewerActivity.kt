@@ -155,7 +155,7 @@ class ViewerActivity : AppCompatActivity() {
             val img = ImageView(parent.context).apply {
                 adjustViewBounds = true
                 scaleType = ImageView.ScaleType.FIT_CENTER
-                setBackgroundColor(Color.WHITE)
+                setBackgroundColor(Dg.CARD)
                 elevation = dpf(3f)
             }
             val label = TextView(parent.context).apply {

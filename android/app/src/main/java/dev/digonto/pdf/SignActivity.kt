@@ -195,7 +195,7 @@ class PadView(ctx: Context) : View(ctx) {
     private val line = Paint().apply { color = 0xFFD0C4E1.toInt(); strokeWidth = ctx.dpf(1f) }
     private var empty = true
 
-    init { setBackgroundColor(Color.WHITE) }
+    init { setBackgroundColor(Dg.CARD) }
 
     fun clear() { path.reset(); empty = true; invalidate() }
 
