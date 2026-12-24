@@ -14,8 +14,8 @@ import re,sys
 x=open('ui.xml',encoding='utf-8').read()
 for m in re.finditer(r'<node [^>]*>',x):
     n=m.group(0)
-    t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n)
-    if sys.argv[1] in ((t.group(1) if t else '')+(d.group(1) if d else '')):
+    t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); rid=re.search(r'resource-id="([^"]*)"',n)
+    if sys.argv[1] in ((t.group(1) if t else '')+'|'+(d.group(1) if d else '')+'|'+(rid.group(1) if rid else '')):
         a,b,c,e=map(int,re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n).groups()); print((a+c)//2,(b+e)//2); break
 PY
 )
@@ -25,7 +25,7 @@ demo() { # app, then the steps
   a=$1; p=dev.digonto.$a; shift
   adb install -r -g apk/digonto-$a-android.apk || return
   for perm in RECORD_AUDIO POST_NOTIFICATIONS READ_MEDIA_AUDIO READ_MEDIA_VIDEO READ_EXTERNAL_STORAGE; do adb shell pm grant $p android.permission.$perm 2>/dev/null; done
-  adb shell screenrecord --time-limit 40 --bit-rate 4000000 /sdcard/demo.mp4 & rec=$!
+  adb shell screenrecord --time-limit ${REC:-40} --bit-rate 4000000 /sdcard/demo.mp4 & rec=$!
   sleep 1
   adb shell monkey -p $p -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 6
   "$@"
@@ -41,9 +41,9 @@ audio_steps() { tap_text "●"; sleep 2; adb shell input keyevent HOME 2>/dev/nu
 player_steps() { tap_text "Morning"; sleep 6; }
 sync_steps() { # join the test hub that runs on the CI machine (10.0.2.2 from the emulator)
   tap_text "Home server address"; sleep 1; adb shell input text 10.0.2.2; adb shell input keyevent BACK; sleep 1
-  tap_text "Connect"; sleep 20; }
+  tap_text "join_button"; sleep 15; }
 demo audio audio_steps
-demo sync sync_steps
+REC=60 demo sync sync_steps
 
 
 ls -la store
