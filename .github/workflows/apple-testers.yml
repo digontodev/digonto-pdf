@@ -1,0 +1,19 @@
+name: Apple TestFlight testers
+# adds an App Store Connect user to the internal TestFlight group "Digonto team" of every iPhone app
+on:
+  workflow_dispatch:
+    inputs:
+      email: {description: "tester email (an App Store Connect user)", required: true}
+      first: {description: "first name", required: true}
+      last: {description: "last name", required: true}
+jobs:
+  testers:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - run: pip install -q pyjwt cryptography
+      - env:
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_KEY_P8: ${{ secrets.APPSTORE_KEY_P8 }}
+        run: python3 .github/apple/asc.py testers "${{ inputs.email }}" "${{ inputs.first }}" "${{ inputs.last }}" pdf video qr notes audio player images ssh write sheets mail
