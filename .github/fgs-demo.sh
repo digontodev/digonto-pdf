@@ -40,9 +40,9 @@ demo() { # app, then the steps
 audio_steps() { tap_text "●"; sleep 2; adb shell input keyevent HOME 2>/dev/null; adb shell monkey -p dev.digonto.audio -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 5; }
 player_steps() { tap_text "Morning"; sleep 6; }
 sync_steps() { # join the test hub that runs on the CI machine (10.0.2.2 from the emulator)
-  tap_text "Home server address"; sleep 1; adb shell input text 10.0.2.2; adb shell input keyevent BACK; sleep 1
+  tap_text "Home server address"; sleep 1; adb reverse tcp:8090 tcp:8090; adb reverse tcp:8091 tcp:8091; adb reverse tcp:22000 tcp:22000; adb shell input text 127.0.0.1; adb shell input keyevent BACK; sleep 1
   tap_text "join_button"; sleep 15; }
-demo audio audio_steps
+
 REC=60 demo sync sync_steps
 
 
