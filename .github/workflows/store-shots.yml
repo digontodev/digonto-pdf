@@ -3,6 +3,10 @@ name: Store screenshots
 # The pictures are pushed to the branch "store-shots" (store/<app>-<n>.png).
 on:
   workflow_dispatch:
+    inputs:
+      script:
+        description: store-shots.sh or fgs-demo.sh
+        default: store-shots.sh
 permissions:
   contents: write
 jobs:
@@ -38,10 +42,10 @@ jobs:
           profile: pixel_6
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: bash .github/store-shots.sh
+          script: bash .github/${{ inputs.script || 'store-shots.sh' }}
       - name: Push the pictures
         run: |
           git config user.name "Digonto"; git config user.email "digontodev@proton.me"
           git checkout --orphan store-shots-out
           git rm -rfq . >/dev/null
-          git add store && git commit -qm "Store screenshots $(date -u +%F)" && git push -f origin HEAD:store-shots-out
+          git add store && git commit -qm "Store pictures $(date -u +%F)" && git push -f origin HEAD:store-shots-out-${{ inputs.script == 'fgs-demo.sh' && 'video' || 'pics' }}
