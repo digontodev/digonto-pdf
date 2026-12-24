@@ -33,6 +33,31 @@ jobs:
           ffmpeg -loglevel error -f lavfi -i "sine=frequency=440:duration=20" -metadata title="Morning in Köln" -metadata artist="Digonto" -b:a 128k apk/morning.mp3
           ffmpeg -loglevel error -f lavfi -i "sine=frequency=660:duration=25" -metadata title="Rhine at sunset" -metadata artist="Digonto" -b:a 128k apk/rhine.mp3
           ffmpeg -loglevel error -f lavfi -i "sine=frequency=330:duration=30" -metadata title="Evening walk" -metadata artist="Digonto" -b:a 128k apk/evening.mp3
+      - name: Sync for the emulator (x86_64 engine, only for the demo video)
+        if: ${{ inputs.script == 'fgs-demo.sh' }}
+        run: |
+          set -e
+          git clone -q --depth 1 https://github.com/digontodev/digonto-sync sync-src
+          VER=$(curl -fsSL https://api.github.com/repos/syncthing/syncthing/releases/latest | grep -oP '"tag_name":\s*"v\K[0-9.]+' | head -1)
+          curl -fsSL -o /tmp/st.tar.gz "https://github.com/syncthing/syncthing/releases/download/v${VER}/syncthing-linux-amd64-v${VER}.tar.gz"
+          tar xzf /tmp/st.tar.gz -C /tmp
+          A=sync-src/android/app/src/main
+          mkdir -p $A/jniLibs/x86_64 && cp /tmp/syncthing-linux-amd64-v${VER}/syncthing $A/jniLibs/x86_64/libsyncthing.so
+          sed -i 's/abiFilters += listOf("arm64-v8a")/abiFilters += listOf("arm64-v8a", "x86_64")/' sync-src/android/app/build.gradle.kts
+      - uses: actions/setup-java@v4
+        if: ${{ inputs.script == 'fgs-demo.sh' }}
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        if: ${{ inputs.script == 'fgs-demo.sh' }}
+        with:
+          gradle-version: "8.14.3"
+      - name: Build that Sync APK
+        if: ${{ inputs.script == 'fgs-demo.sh' }}
+        run: |
+          cd sync-src/android && gradle assembleDebug --no-daemon -q
+          cp app/build/outputs/apk/debug/*.apk $GITHUB_WORKSPACE/apk/digonto-sync-android.apk
       - name: A Digonto Sync hub for the Sync demo
         if: ${{ inputs.script == 'fgs-demo.sh' }}
         run: |
