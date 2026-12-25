@@ -52,3 +52,119 @@ if __name__ == "__main__" and sys.argv[1] == "testers":
             "attributes": {"email": email, "firstName": first, "lastName": last},
             "relationships": {"betaGroups": {"data": [{"type": "betaGroups", "id": grp}]}}}})
         print(a, "tester", st, "" if st in (201, 409) else json.dumps(t.get("errors", t))[:300])
+
+
+def first(path):
+    st, r = call("GET", path)
+    d = r.get("data") or []
+    return (d[0] if isinstance(d, list) else d) if d else None
+
+
+def app_id(a):
+    x = first(f"/v1/apps?filter[bundleId]=dev.digonto.{a}")
+    return x["id"] if x else None
+
+
+def show(tag, st, r):
+    print("  ", tag, st, "" if st < 300 else json.dumps(r.get("errors", r))[:400])
+
+
+AGE_NONE = ["alcoholTobaccoOrDrugUseOrReferences", "contests", "gamblingSimulated", "medicalOrTreatmentInformation",
+            "profanityOrCrudeHumor", "sexualContentGraphicAndNudity", "sexualContentOrNudity", "horrorOrFearThemes",
+            "matureOrSuggestiveThemes", "violenceCartoonOrFantasy", "violenceRealistic", "violenceRealisticProlongedGraphicOrSadistic"]
+AGE_FALSE = ["gambling", "unrestrictedWebAccess", "lootBox", "messagingAndChat", "userGeneratedContent", "advertising",
+             "parentalControls", "ageAssurance", "healthOrWellnessTopics"]
+
+if __name__ == "__main__" and sys.argv[1] == "listing":
+    meta = json.load(open(".github/apple/appstore.json"))
+    for a in sys.argv[2:]:
+        m = meta[a]; aid = app_id(a)
+        print(a, "app", aid)
+        if not aid: continue
+        info = first(f"/v1/apps/{aid}/appInfos")
+        st, r = call("PATCH", f"/v1/appInfos/{info['id']}", {"data": {"type": "appInfos", "id": info["id"],
+            "relationships": {"primaryCategory": {"data": {"type": "appCategories", "id": m["category"]}}}}})
+        show("category", st, r)
+        st, r = call("GET", f"/v1/appInfos/{info['id']}/appInfoLocalizations")
+        for loc in r.get("data", []):
+            st2, r2 = call("PATCH", f"/v1/appInfoLocalizations/{loc['id']}", {"data": {"type": "appInfoLocalizations", "id": loc["id"],
+                "attributes": {"subtitle": m["subtitle"], "privacyPolicyUrl": m["privacy"]}}})
+            show("info " + loc["attributes"]["locale"], st2, r2)
+        age = first(f"/v1/appInfos/{info['id']}/ageRatingDeclaration")
+        if age:
+            attrs = {k: "NONE" for k in AGE_NONE}
+            attrs.update({k: False for k in AGE_FALSE})
+            for _ in range(6):     # drop attributes this API version does not know
+                st, r = call("PATCH", f"/v1/ageRatingDeclarations/{age['id']}", {"data": {"type": "ageRatingDeclarations", "id": age["id"], "attributes": attrs}})
+                bad = [e.get("source", {}).get("pointer", "").split("/")[-1] for e in r.get("errors", [])]
+                bad = [b for b in bad if b in attrs]
+                if st < 300 or not bad: break
+                for b in bad: attrs.pop(b, None)
+            show("age rating", st, r)
+        ver = first(f"/v1/apps/{aid}/appStoreVersions?filter[platform]=IOS&filter[appStoreState]=PREPARE_FOR_SUBMISSION,DEVELOPER_REJECTED,REJECTED,METADATA_REJECTED")
+        if not ver:
+            print("   no editable version"); continue
+        b = first(f"/v1/builds?filter[app]={aid}&filter[processingState]=VALID&sort=-uploadedDate&limit=1&include=preReleaseVersion")
+        st, r = call("GET", f"/v1/builds?filter[app]={aid}&filter[processingState]=VALID&sort=-uploadedDate&limit=1&include=preReleaseVersion")
+        vs = None
+        for inc in r.get("included", []):
+            if inc["type"] == "preReleaseVersions": vs = inc["attributes"]["version"]
+        attrs = {"copyright": "2026 Razaur Rahman (Digonto)"}
+        if vs: attrs["versionString"] = vs
+        st, r = call("PATCH", f"/v1/appStoreVersions/{ver['id']}", {"data": {"type": "appStoreVersions", "id": ver["id"], "attributes": attrs}})
+        show(f"version {vs}", st, r)
+        if b:
+            st, r = call("PATCH", f"/v1/appStoreVersions/{ver['id']}/relationships/build", {"data": {"type": "builds", "id": b["id"]}})
+            show("build " + b["attributes"].get("version", ""), st, r)
+        st, r = call("GET", f"/v1/appStoreVersions/{ver['id']}/appStoreVersionLocalizations")
+        for loc in r.get("data", []):
+            st2, r2 = call("PATCH", f"/v1/appStoreVersionLocalizations/{loc['id']}", {"data": {"type": "appStoreVersionLocalizations", "id": loc["id"],
+                "attributes": {"description": m["description"], "keywords": m["keywords"], "supportUrl": m["support"],
+                               "marketingUrl": m["marketing"], "promotionalText": m["promo"]}}})
+            show("texts " + loc["attributes"]["locale"], st2, r2)
+        # free in every country
+        pp = first(f"/v1/apps/{aid}/appPricePoints?filter[territory]=USA&limit=1")
+        if pp:
+            st, r = call("POST", "/v1/appPriceSchedules", {"data": {"type": "appPriceSchedules",
+                "relationships": {"app": {"data": {"type": "apps", "id": aid}},
+                                  "baseTerritory": {"data": {"type": "territories", "id": "USA"}},
+                                  "manualPrices": {"data": [{"type": "appPrices", "id": "${p0}"}]}}},
+                "included": [{"type": "appPrices", "id": "${p0}", "attributes": {"startDate": None},
+                              "relationships": {"appPricePoint": {"data": {"type": "appPricePoints", "id": pp["id"]}}}}]})
+            show("price free (" + pp["attributes"].get("customerPrice", "?") + ")", st, r)
+
+if __name__ == "__main__" and sys.argv[1] == "screens":
+    # screens <app> <dir>: upload <dir>/iphone-*.png and <dir>/ipad-*.png to the version being prepared (replaces old ones)
+    import hashlib, glob, urllib.request as U
+    a, d = sys.argv[2], sys.argv[3]
+    aid = app_id(a)
+    ver = first(f"/v1/apps/{aid}/appStoreVersions?filter[platform]=IOS&filter[appStoreState]=PREPARE_FOR_SUBMISSION,DEVELOPER_REJECTED,REJECTED,METADATA_REJECTED")
+    st, r = call("GET", f"/v1/appStoreVersions/{ver['id']}/appStoreVersionLocalizations")
+    for loc in r.get("data", []):
+        st, sets = call("GET", f"/v1/appStoreVersionLocalizations/{loc['id']}/appScreenshotSets")
+        have = {s["attributes"]["screenshotDisplayType"]: s["id"] for s in sets.get("data", [])}
+        for kind, pat in (("APP_IPHONE_67", "iphone-*.png"), ("APP_IPAD_PRO_3GEN_129", "ipad-*.png")):
+            files = sorted(glob.glob(os.path.join(d, pat)))
+            if not files: continue
+            sid = have.get(kind)
+            if sid:
+                st, old = call("GET", f"/v1/appScreenshotSets/{sid}/appScreenshots")
+                for o in old.get("data", []): call("DELETE", f"/v1/appScreenshots/{o['id']}")
+            else:
+                st, ns = call("POST", "/v1/appScreenshotSets", {"data": {"type": "appScreenshotSets", "attributes": {"screenshotDisplayType": kind},
+                    "relationships": {"appStoreVersionLocalization": {"data": {"type": "appStoreVersionLocalizations", "id": loc["id"]}}}}})
+                show("set " + kind, st, ns)
+                if st >= 300: continue
+                sid = ns["data"]["id"]
+            for f in files:
+                blob = open(f, "rb").read()
+                st, sc = call("POST", "/v1/appScreenshots", {"data": {"type": "appScreenshots", "attributes": {"fileName": os.path.basename(f), "fileSize": len(blob)},
+                    "relationships": {"appScreenshotSet": {"data": {"type": "appScreenshotSets", "id": sid}}}}})
+                if st >= 300: show("screenshot", st, sc); continue
+                for op in sc["data"]["attributes"]["uploadOperations"]:
+                    req = U.Request(op["url"], method=op["method"], data=blob[op["offset"]:op["offset"] + op["length"]],
+                                    headers={h["name"]: h["value"] for h in op["requestHeaders"]})
+                    U.urlopen(req).read()
+                st, done = call("PATCH", f"/v1/appScreenshots/{sc['data']['id']}", {"data": {"type": "appScreenshots", "id": sc["data"]["id"],
+                    "attributes": {"uploaded": True, "sourceFileChecksum": hashlib.md5(blob).hexdigest()}}})
+                show(f"{kind} {os.path.basename(f)}", st, done)

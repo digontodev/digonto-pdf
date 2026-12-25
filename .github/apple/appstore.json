@@ -1,0 +1,123 @@
+{
+ "pdf": {
+  "name": "Digonto PDF",
+  "subtitle": "Scan, merge, sign PDFs",
+  "promo": "PDF tools: scan, merge, split, sign, compress. Offline, no ads, no account.",
+  "description": "Scan paper into PDF with the camera, then merge, split, reorder, rotate, sign, fill in and compress PDFs.\n\n• Scan documents with the camera into a clean PDF\n• Merge, split, reorder, rotate and delete pages\n• Sign and fill in PDFs\n• Compress big PDFs\n• Open and share PDFs from any app\n\nPrivacy: Uses the camera only to scan your documents. Your files stay on your phone.\n\nNo ads, no account, no tracking. Free and open source: https://github.com/digontodev/digonto-pdf\n\nPart of Digonto, a family of free, private apps by an independent developer in Cologne.",
+  "keywords": "pdf,scan,merge,split,sign,compress,scanner,document,offline",
+  "category": "PRODUCTIVITY",
+  "support": "https://github.com/digontodev/digonto-pdf/issues",
+  "marketing": "https://github.com/digontodev/digonto-pdf",
+  "privacy": "https://github.com/digontodev/digonto-pdf/blob/main/PRIVACY.md"
+ },
+ "video": {
+  "name": "Digonto Video",
+  "subtitle": "Edit videos, no watermark",
+  "promo": "Edit videos on your phone: trim, cut, join, text, music. Offline, no watermark.",
+  "description": "A simple video editor and live studio: trim and join clips, add text and music, and export without a watermark.\n\n• Trim, cut and join clips\n• Add titles, text and music\n• Export in good quality without a watermark\n• Live studio for streaming\n\nPrivacy: Uses the camera and microphone only when you record. Your videos stay on your phone.\n\nNo ads, no account, no tracking. Free and open source: https://github.com/digontodev/digonto-video\n\nPart of Digonto, a family of free, private apps by an independent developer in Cologne.",
+  "keywords": "video,editor,trim,cut,music,text,live,stream,no watermark",
+  "category": "PHOTO_AND_VIDEO",
+  "support": "https://github.com/digontodev/digonto-video/issues",
+  "marketing": "https://github.com/digontodev/digonto-video",
+  "privacy": "https://github.com/digontodev/digonto-video/blob/main/PRIVACY.md"
+ },
+ "qr": {
+  "name": "Digonto QR",
+  "subtitle": "Scan and make QR codes",
+  "promo": "Scan and make QR codes and bar codes. Offline, no ads, no tracking.",
+  "description": "Scan QR codes and bar codes with the camera or from a picture, and make your own codes for links, Wi-Fi, contacts and more.\n\n• Scan QR and bar codes\n• Make codes for links, text, Wi-Fi, contacts, e-mail, phone and SMS\n• Colours, round dots and your own logo\n• History kept only on your phone\n\nPrivacy: Uses the camera only to read codes. Nothing leaves your phone.\n\nNo ads, no account, no tracking. Free and open source: https://github.com/digontodev/digonto-qr\n\nPart of Digonto, a family of free, private apps by an independent developer in Cologne.",
+  "keywords": "qr,code,scanner,barcode,generator,wifi,offline",
+  "category": "UTILITIES",
+  "support": "https://github.com/digontodev/digonto-qr/issues",
+  "marketing": "https://github.com/digontodev/digonto-qr",
+  "privacy": "https://github.com/digontodev/digonto-qr/blob/main/PRIVACY.md"
+ },
+ "notes": {
+  "name": "Digonto Notes",
+  "subtitle": "Private Markdown notes",
+  "promo": "Markdown notes with notebooks, tasks and search. Same notes on all your devices.",
+  "description": "Write notes in plain Markdown files. Use notebooks, pin and colour notes, tick off tasks and search everything. Choose a folder (for example your Digonto Sync folder) to have the same notes on your computers.\n\n• Plain Markdown files - your notes are never locked in\n• Notebooks, pins, colours and a trash\n• Task lists you can tick off\n• Fast search\n\nPrivacy: Your notes stay in the folder you choose. No account, no internet.\n\nNo ads, no account, no tracking. Free and open source: https://github.com/digontodev/digonto-notes\n\nPart of Digonto, a family of free, private apps by an independent developer in Cologne.",
+  "keywords": "notes,markdown,notebook,offline,private,writing",
+  "category": "PRODUCTIVITY",
+  "support": "https://github.com/digontodev/digonto-notes/issues",
+  "marketing": "https://github.com/digontodev/digonto-notes",
+  "privacy": "https://github.com/digontodev/digonto-notes/blob/main/PRIVACY.md"
+ },
+ "audio": {
+  "name": "Digonto Audio",
+  "subtitle": "Voice and sound recorder",
+  "promo": "Voice and sound recorder: record, pause, trim and share. Offline, no ads.",
+  "description": "Record voice memos, lectures and music, also with the screen off. Pause, play back, trim, rename and share your recordings.\n\n• Record with the screen off\n• Pause and continue\n• Trim recordings\n• Rename, share and save to Music\n\nPrivacy: Uses the microphone only while you record. Recordings stay on your phone.\n\nNo ads, no account, no tracking. Free and open source: https://github.com/digontodev/digonto-audio\n\nPart of Digonto, a family of free, private apps by an independent developer in Cologne.",
+  "keywords": "audio,recorder,voice,memo,trim,mp3,offline",
+  "category": "MUSIC",
+  "support": "https://github.com/digontodev/digonto-audio/issues",
+  "marketing": "https://github.com/digontodev/digonto-audio",
+  "privacy": "https://github.com/digontodev/digonto-audio/blob/main/PRIVACY.md"
+ },
+ "player": {
+  "name": "Digonto Player",
+  "subtitle": "Your music and videos",
+  "promo": "Play your own music and videos. Background play, no ads, no account.",
+  "description": "A clean player for the music and videos on your phone. Music keeps playing in the background with controls in the notification.\n\n• All your music and videos in one place\n• Background play with notification controls\n• Full-screen video\n• Open any audio or video file\n\nPrivacy: Reads only the music and videos on your phone. Nothing is sent anywhere.\n\nNo ads, no account, no tracking. Free and open source: https://github.com/digontodev/digonto-player\n\nPart of Digonto, a family of free, private apps by an independent developer in Cologne.",
+  "keywords": "music,player,video,offline,mp3,playlist",
+  "category": "ENTERTAINMENT",
+  "support": "https://github.com/digontodev/digonto-player/issues",
+  "marketing": "https://github.com/digontodev/digonto-player",
+  "privacy": "https://github.com/digontodev/digonto-player/blob/main/PRIVACY.md"
+ },
+ "images": {
+  "name": "Digonto Images",
+  "subtitle": "Simple photo editor",
+  "promo": "Photo editor: crop, rotate, adjust and filters. Offline, no ads.",
+  "description": "Edit photos quickly: crop to any shape, rotate and mirror, adjust brightness, contrast, colour and warmth, and add filters. The original is never changed.\n\n• Crop: free, square, 4:3, 16:9 and more\n• Rotate and mirror\n• Brightness, contrast, colour and warmth\n• Filters; save as a new picture or share\n\nPrivacy: Your photos stay on your phone. No internet.\n\nNo ads, no account, no tracking. Free and open source: https://github.com/digontodev/digonto-images\n\nPart of Digonto, a family of free, private apps by an independent developer in Cologne.",
+  "keywords": "photo,editor,crop,filter,resize,picture,offline",
+  "category": "PHOTO_AND_VIDEO",
+  "support": "https://github.com/digontodev/digonto-images/issues",
+  "marketing": "https://github.com/digontodev/digonto-images",
+  "privacy": "https://github.com/digontodev/digonto-images/blob/main/PRIVACY.md"
+ },
+ "ssh": {
+  "name": "Digonto SSH",
+  "subtitle": "SSH terminal and SFTP files",
+  "promo": "SSH terminal and file manager for your servers. Same hosts as on your computer.",
+  "description": "Connect to your servers with a real terminal (vim, htop, nano work) and move files over SFTP. Your saved servers are encrypted and can be shared with Digonto SSH on your computers.\n\n• Full xterm terminal with extra keys\n• SFTP: browse, download, upload, rename\n• Passwords or keys; make a new key on the phone\n• Encrypted server list shared with your computers\n\nPrivacy: Connects only to the servers you add. Your server list is encrypted with your own password.\n\nNo ads, no account, no tracking. Free and open source: https://github.com/digontodev/digonto-ssh\n\nPart of Digonto, a family of free, private apps by an independent developer in Cologne.",
+  "keywords": "ssh,sftp,terminal,server,linux,shell,admin",
+  "category": "DEVELOPER_TOOLS",
+  "support": "https://github.com/digontodev/digonto-ssh/issues",
+  "marketing": "https://github.com/digontodev/digonto-ssh",
+  "privacy": "https://github.com/digontodev/digonto-ssh/blob/main/PRIVACY.md"
+ },
+ "write": {
+  "name": "Digonto Write",
+  "subtitle": "Write Word documents",
+  "promo": "Write and edit documents: Word (DOCX), ODT, Markdown. Offline, no ads.",
+  "description": "A document editor for your phone: open and edit Word documents (.docx), OpenDocument (.odt), Markdown and text, with headings, lists, colours, pictures, links and tables. Make a PDF by printing.\n\n• Open and save Word (.docx) files\n• Also ODT, Markdown, text and HTML\n• Headings, lists, colours, pictures, links, tables\n• PDF via Save as PDF\n\nPrivacy: Your documents stay on your phone. No internet.\n\nNo ads, no account, no tracking. Free and open source: https://github.com/digontodev/digonto-write\n\nPart of Digonto, a family of free, private apps by an independent developer in Cologne.",
+  "keywords": "word,docx,odt,writer,document,editor,offline",
+  "category": "PRODUCTIVITY",
+  "support": "https://github.com/digontodev/digonto-write/issues",
+  "marketing": "https://github.com/digontodev/digonto-write",
+  "privacy": "https://github.com/digontodev/digonto-write/blob/main/PRIVACY.md"
+ },
+ "sheets": {
+  "name": "Digonto Sheets",
+  "subtitle": "Excel spreadsheets",
+  "promo": "Spreadsheets on your phone: Excel files, formulas, formats. Offline, no ads.",
+  "description": "Open, edit and save Excel workbooks (.xlsx), OpenDocument (.ods) and CSV. Over 60 formula functions, number formats, sort, fill down, freeze rows and more.\n\n• Excel (.xlsx) read and write\n• 60+ formula functions (SUM, IF, VLOOKUP...)\n• Number formats, colours, sort, fill down\n• Multiple sheets, freeze top rows\n\nPrivacy: Your spreadsheets stay on your phone. No internet.\n\nNo ads, no account, no tracking. Free and open source: https://github.com/digontodev/digonto-sheets\n\nPart of Digonto, a family of free, private apps by an independent developer in Cologne.",
+  "keywords": "excel,xlsx,spreadsheet,ods,csv,formula,offline",
+  "category": "PRODUCTIVITY",
+  "support": "https://github.com/digontodev/digonto-sheets/issues",
+  "marketing": "https://github.com/digontodev/digonto-sheets",
+  "privacy": "https://github.com/digontodev/digonto-sheets/blob/main/PRIVACY.md"
+ },
+ "mail": {
+  "name": "Digonto Mail",
+  "subtitle": "Private e-mail, no ads",
+  "promo": "E-mail for your own accounts (IMAP). Private: pictures from the web are off.",
+  "description": "Read and write e-mail from your existing accounts (Gmail, GMX, WEB.DE, Telekom, iCloud, mailbox.org, Posteo and others). Pictures from the internet stay off until you allow them, so senders can't see when you open their mail.\n\n• Easy setup for common providers\n• Remote pictures off - no read tracking\n• Reply, forward, attachments, search\n• Passwords stored encrypted on the phone\n\nPrivacy: Connects only to your own mail provider. We never see your mail or password.\n\nNo ads, no account, no tracking. Free and open source: https://github.com/digontodev/digonto-mail\n\nPart of Digonto, a family of free, private apps by an independent developer in Cologne.",
+  "keywords": "mail,email,imap,smtp,inbox,private,no ads",
+  "category": "PRODUCTIVITY",
+  "support": "https://github.com/digontodev/digonto-mail/issues",
+  "marketing": "https://github.com/digontodev/digonto-mail",
+  "privacy": "https://github.com/digontodev/digonto-mail/blob/main/PRIVACY.md"
+ }
+}
