@@ -4,6 +4,12 @@ Open the scan of the FRONT and of the BACK (picture or PDF), the card is found, 
 and both sides are put on one page - at the size of the scan, or at the standard card size.
 Shared by Digonto PDF and Digonto Images. Uses only Qt (and PyMuPDF, only to read a PDF scan).
 """
+try:
+    from digonto_i18n import tr as _t
+except ImportError:  # pragma: no cover
+    def _t(s):
+        return s
+
 import math
 import os
 
@@ -204,7 +210,7 @@ class SidesDialog(QDialog):
 
     def __init__(self, parent=None, want="pdf"):
         super().__init__(parent)
-        self.setWindowTitle("Two sides on one page")
+        self.setWindowTitle(_t("Two sides on one page"))
         self.setMinimumSize(820, 560)
         self.want = want
         self.src = [None, None]               # (QImage, dpi) as loaded
@@ -227,67 +233,67 @@ class SidesDialog(QDialog):
             box = QGridLayout()
             t = QLabel(f"<b>{name}</b>")
             box.addWidget(t, 0, 0)
-            b = QPushButton("Choose file ...")
+            b = QPushButton(_t("Choose file ..."))
             b.clicked.connect(lambda _=False, k=i: self.choose(k))
             box.addWidget(b, 0, 1)
-            r = QPushButton("Turn 90°")
+            r = QPushButton(_t("Turn 90°"))
             r.clicked.connect(lambda _=False, k=i: self.turn(k))
             box.addWidget(r, 0, 2)
-            n = QLabel("no file yet")
+            n = QLabel(_t("no file yet"))
             n.setWordWrap(True)
             n.setMaximumWidth(300)
             box.addWidget(n, 1, 0, 1, 3)
             self.lab.append(n)
             left.addLayout(box)
-        self.auto = QCheckBox("Find the card, straighten and cut it out")
+        self.auto = QCheckBox(_t("Find the card, straighten and cut it out"))
         self.auto.setChecked(True)
         self.auto.toggled.connect(self.refresh)
         left.addWidget(self.auto)
-        self.land = QCheckBox("Turn cards to lie flat (landscape)")
+        self.land = QCheckBox(_t("Turn cards to lie flat (landscape)"))
         self.land.setChecked(True)
         self.land.toggled.connect(self.refresh)
         left.addWidget(self.land)
 
         form = QGridLayout()
         left.addLayout(form)
-        form.addWidget(QLabel("Page"), 0, 0)
+        form.addWidget(QLabel(_t("Page")), 0, 0)
         self.page = QComboBox()
         self.page.addItems(list(PAGES))
         self.page.currentIndexChanged.connect(self.refresh)
         form.addWidget(self.page, 0, 1)
-        form.addWidget(QLabel("Size"), 1, 0)
+        form.addWidget(QLabel(_t("Size")), 1, 0)
         self.size = QComboBox()
         self.size.addItem("Keep the size of the scan", "scan")
         self.size.addItem("Standard card (85.6 x 54 mm)", "card")
         self.size.addItem("My own width ...", "custom")
         self.size.currentIndexChanged.connect(self.refresh)
         form.addWidget(self.size, 1, 1)
-        form.addWidget(QLabel("Width (mm)"), 2, 0)
+        form.addWidget(QLabel(_t("Width (mm)")), 2, 0)
         self.cw = QDoubleSpinBox()
         self.cw.setRange(20, 400)
         self.cw.setValue(85.6)
         self.cw.setDecimals(1)
         self.cw.valueChanged.connect(self.refresh)
         form.addWidget(self.cw, 2, 1)
-        form.addWidget(QLabel("Space between (mm)"), 3, 0)
+        form.addWidget(QLabel(_t("Space between (mm)")), 3, 0)
         self.gap = QDoubleSpinBox()
         self.gap.setRange(0, 100)
         self.gap.setValue(8)
         self.gap.valueChanged.connect(self.refresh)
         form.addWidget(self.gap, 3, 1)
-        form.addWidget(QLabel("Up / down"), 4, 0)
+        form.addWidget(QLabel(_t("Up / down")), 4, 0)
         self.va = QComboBox()
         for t, v in (("Top", "top"), ("Middle", "middle"), ("Bottom", "bottom")):
             self.va.addItem(t, v)
         self.va.currentIndexChanged.connect(self.refresh)
         form.addWidget(self.va, 4, 1)
-        form.addWidget(QLabel("Left / right"), 5, 0)
+        form.addWidget(QLabel(_t("Left / right")), 5, 0)
         self.ha = QComboBox()
         for t, v in (("Centre", "center"), ("Left", "left"), ("Right", "right")):
             self.ha.addItem(t, v)
         self.ha.currentIndexChanged.connect(self.refresh)
         form.addWidget(self.ha, 5, 1)
-        form.addWidget(QLabel("Distance from edge (mm)"), 6, 0)
+        form.addWidget(QLabel(_t("Distance from edge (mm)")), 6, 0)
         self.margin = QDoubleSpinBox()
         self.margin.setRange(0, 100)
         self.margin.setValue(15)
@@ -299,14 +305,14 @@ class SidesDialog(QDialog):
         left.addWidget(self.info)
         left.addStretch(1)
 
-        self.view = QLabel("Choose both sides to see the page")
+        self.view = QLabel(_t("Choose both sides to see the page"))
         self.view.setAlignment(Qt.AlignCenter)
         self.view.setMinimumSize(380, 480)
         self.view.setStyleSheet("background:#8c8697; border-radius:6px; color:white;")
         row.addWidget(self.view, 1)
 
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        bb.button(QDialogButtonBox.Ok).setText("Make the page")
+        bb.button(QDialogButtonBox.Ok).setText(_t("Make the page"))
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
         top.addWidget(bb)
@@ -322,7 +328,7 @@ class SidesDialog(QDialog):
         try:
             self.src[k] = load_side(p)
         except Exception as e:                        # noqa: BLE001
-            QMessageBox.warning(self, "Two sides on one page", f"Could not open this file.\n{e}")
+            QMessageBox.warning(self, _t("Two sides on one page"), f"Could not open this file.\n{e}")
             return
         self.names[k] = os.path.basename(p)
         self.turns[k] = 0

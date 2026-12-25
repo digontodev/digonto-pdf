@@ -346,7 +346,7 @@ class CreateWorker(QThread):
 class CreateDialog(QDialog):
     def __init__(self, parent=None, files=()):
         super().__init__(parent)
-        self.setWindowTitle("Create PDF")
+        self.setWindowTitle(_t("Create PDF"))
         self.resize(720, 560)
         self.worker = None
         self.results = []
@@ -383,19 +383,19 @@ class CreateDialog(QDialog):
         self.margin.setSuffix(" mm")
         form.addRow("Margin around pictures:", self.margin)
         lay.addLayout(form)
-        self.grid = QCheckBox("Excel: show grid lines")
+        self.grid = QCheckBox(_t("Excel: show grid lines"))
         self.grid.setChecked(True)
         lay.addWidget(self.grid)
-        self.office = QCheckBox("Word/Excel: exact copy with LibreOffice / MS Office")
+        self.office = QCheckBox(_t("Word/Excel: exact copy with LibreOffice / MS Office"))
         if conv.office_available():
             self.office.setToolTip("Uses the office program installed on this computer for a 1:1 layout. "
                                    "Unticked = Digonto's own converter.")
         else:
             self.office.setEnabled(False)
-            self.office.setToolTip("Not installed - Digonto's own converter is used (no extra software needed).")
+            self.office.setToolTip(_t("Not installed - Digonto's own converter is used (no extra software needed)."))
         lay.addWidget(self.office)
-        self.combine = QRadioButton("All files together in ONE PDF (in the order of the list)")
-        self.separate = QRadioButton("One PDF for each file (each opens in its own tab)")
+        self.combine = QRadioButton(_t("All files together in ONE PDF (in the order of the list)"))
+        self.separate = QRadioButton(_t("One PDF for each file (each opens in its own tab)"))
         self.combine.setChecked(True)
         lay.addWidget(self.combine)
         lay.addWidget(self.separate)
@@ -406,9 +406,9 @@ class CreateDialog(QDialog):
         row.addWidget(self.bar, 1)
         row.addWidget(self.status)
         row.addStretch()
-        cancel = QPushButton("Cancel")
+        cancel = QPushButton(_t("Cancel"))
         cancel.clicked.connect(self.reject)
-        self.go = QPushButton("Create PDF")
+        self.go = QPushButton(_t("Create PDF"))
         ui.primary(self.go)
         self.go.clicked.connect(self.start)
         row.addWidget(cancel)
@@ -425,7 +425,7 @@ class CreateDialog(QDialog):
         self.add_files([u.toLocalFile() for u in e.mimeData().urls()])
 
     def add_dialog(self):
-        files, _ = QFileDialog.getOpenFileNames(self, "Choose files", last_dir(), CREATE_FILTER)
+        files, _ = QFileDialog.getOpenFileNames(self, _t("Choose files"), last_dir(), CREATE_FILTER)
         if files:
             remember_dir(files[0])
             self.add_files(files)
@@ -787,18 +787,18 @@ class SignaturePad(QWidget):
 class DrawSignatureDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Draw your signature")
+        self.setWindowTitle(_t("Draw your signature"))
         lay = QVBoxLayout(self)
         self.pad = SignaturePad()
         lay.addWidget(self.pad, 1)
         row = QHBoxLayout()
-        row.addWidget(QLabel("Color:"))
+        row.addWidget(QLabel(_t("Color:")))
         self.color = QComboBox()
         for name, c in (("Black", "#000000"), ("Blue", "#1A3FA8"), ("Dark blue", "#0B2161"), ("Red", "#B00020")):
             self.color.addItem(name, c)
         self.color.currentIndexChanged.connect(lambda: setattr(self.pad, "color", QColor(self.color.currentData())))
         row.addWidget(self.color)
-        row.addWidget(QLabel("  Pen size:"))
+        row.addWidget(QLabel(_t("  Pen size:")))
         self.size = QSlider(Qt.Horizontal)
         self.size.setRange(1, 10)
         self.size.setValue(3)
@@ -806,14 +806,14 @@ class DrawSignatureDialog(QDialog):
         self.size.valueChanged.connect(lambda v: setattr(self.pad, "pen_width", v))
         row.addWidget(self.size)
         row.addStretch()
-        u = QPushButton("Undo stroke")
+        u = QPushButton(_t("Undo stroke"))
         u.clicked.connect(self.pad.undo)
-        c = QPushButton("Clear")
+        c = QPushButton(_t("Clear"))
         c.clicked.connect(self.pad.clear)
         row.addWidget(u)
         row.addWidget(c)
         lay.addLayout(row)
-        self.keep = QCheckBox("Keep this signature for next time")
+        self.keep = QCheckBox(_t("Keep this signature for next time"))
         self.keep.setChecked(True)
         lay.addWidget(self.keep)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
@@ -931,7 +931,7 @@ class TextDialog(QDialog):
             self.font_box.addItem(f[0])
         self.font_box.setCurrentIndex(font_idx)
         form.addRow("Font:", self.font_box)
-        self.bold = QCheckBox("Bold")
+        self.bold = QCheckBox(_t("Bold"))
         self.bold.setChecked(bold)
         form.addRow("", self.bold)
         self._start_font = (font_idx, bool(bold))
@@ -1181,10 +1181,10 @@ class DocTab(QWidget):
         pv = QVBoxLayout(self.pages_box)
         pv.setContentsMargins(10, 10, 6, 6)
         pv.setSpacing(4)
-        t = QLabel("PAGES")
+        t = QLabel(_t("PAGES"))
         t.setStyleSheet("color:#BBA6CF; font-size:11px; font-weight:700; letter-spacing:1px;")
         pv.addWidget(t)
-        h = QLabel("Drag to move · Shift/Ctrl to select more · right-click for more")
+        h = QLabel(_t("Drag to move · Shift/Ctrl to select more · right-click for more"))
         h.setWordWrap(True)
         h.setStyleSheet("color:#6B5F86; font-size:10.5px;")
         h.hide()                                          # prototype: only "PAGES"; the hint is now a tool tip
@@ -1483,13 +1483,13 @@ class DocTab(QWidget):
         m.addAction(f"Turn right ({n})" if n > 1 else "Turn right", lambda: self.rotate_pages(90))
         m.addAction(f"Turn left ({n})" if n > 1 else "Turn left", lambda: self.rotate_pages(-90))
         m.addSeparator()
-        m.addAction("Copy (duplicate)", self.duplicate_pages)
-        m.addAction("Insert blank page after", self.insert_blank)
-        m.addAction("Insert pages from another PDF …", self.insert_pdf)
+        m.addAction(_t("Copy (duplicate)"), self.duplicate_pages)
+        m.addAction(_t("Insert blank page after"), self.insert_blank)
+        m.addAction(_t("Insert pages from another PDF …"), self.insert_pdf)
         m.addSeparator()
-        m.addAction("Move up", lambda: self.move_pages(-1))
-        m.addAction("Move down", lambda: self.move_pages(1))
-        m.addAction("Save as a new PDF …", self.extract_pages)
+        m.addAction(_t("Move up"), lambda: self.move_pages(-1))
+        m.addAction(_t("Move down"), lambda: self.move_pages(1))
+        m.addAction(_t("Save as a new PDF …"), self.extract_pages)
         m.addSeparator()
         a = m.addAction(f"Delete ({n})" if n > 1 else "Delete", self.delete_pages)
         a.setEnabled(n < self.count())
@@ -1642,7 +1642,7 @@ class DocTab(QWidget):
         self.rebuild(keep=True, select=select)
 
     def insert_pdf(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Insert pages from PDF", last_dir(), PDF_FILTER)
+        path, _ = QFileDialog.getOpenFileName(self, _t("Insert pages from PDF"), last_dir(), PDF_FILTER)
         if not path:
             return
         src = open_pdf(self, path)
@@ -1653,7 +1653,7 @@ class DocTab(QWidget):
         if src.page_count > 1:
             while True:
                 txt, ok = QInputDialog.getText(
-                    self, "Which pages?", f"{os.path.basename(path)} has {src.page_count} pages.\n"
+                    self, _t("Which pages?"), f"{os.path.basename(path)} has {src.page_count} pages.\n"
                     "Which pages to insert?  Examples:  all   |   3   |   1-4, 7, 9-", text="all")
                 if not ok:
                     return
@@ -1719,14 +1719,14 @@ class DocTab(QWidget):
         out = fitz.open()
         for r in rows:
             out.insert_pdf(self.doc, from_page=r, to_page=r)
-        path, _ = QFileDialog.getSaveFileName(self, "Save the extracted pages as",
+        path, _ = QFileDialog.getSaveFileName(self, _t("Save the extracted pages as"),
                                               default_name(self.path, "pages"), PDF_FILTER)
         if path and save_doc(self, out, path):
             self.status.setText(f"Saved {len(rows)} page(s)")
 
     # ---- add files
     def add_files(self):
-        files, _ = QFileDialog.getOpenFileNames(self, "Choose files to add", last_dir(), CREATE_FILTER)
+        files, _ = QFileDialog.getOpenFileNames(self, _t("Choose files to add"), last_dir(), CREATE_FILTER)
         if not files:
             return
         remember_dir(files[0])
@@ -1758,11 +1758,11 @@ class DocTab(QWidget):
 
     # ---- more
     def page_numbers(self):
-        pos, ok = QInputDialog.getItem(self, "Page numbers", "Where?",
+        pos, ok = QInputDialog.getItem(self, _t("Page numbers"), "Where?",
                                        ["Bottom centre", "Bottom right", "Bottom left", "Top centre", "Top right"], 0, False)
         if not ok:
             return
-        fmt, ok = QInputDialog.getItem(self, "Page numbers", "Look:", ["1", "Page 1", "1 / N", "Page 1 of N"], 2, False)
+        fmt, ok = QInputDialog.getItem(self, _t("Page numbers"), "Look:", ["1", "Page 1", "1 / N", "Page 1 of N"], 2, False)
         if not ok:
             return
         self.apply_pending()
@@ -1781,7 +1781,7 @@ class DocTab(QWidget):
         self.show_current()
 
     def watermark(self):
-        txt, ok = QInputDialog.getText(self, "Watermark", "Text across every page:", text="DRAFT")
+        txt, ok = QInputDialog.getText(self, _t("Watermark"), "Text across every page:", text="DRAFT")
         if not ok or not txt.strip():
             return
         self.apply_pending()
@@ -1798,19 +1798,19 @@ class DocTab(QWidget):
         self.show_current()
 
     def set_password(self):
-        pw, ok = QInputDialog.getText(self, "Password", "Password needed to open this PDF\n(empty = remove the password):",
+        pw, ok = QInputDialog.getText(self, _t("Password"), "Password needed to open this PDF\n(empty = remove the password):",
                                       QLineEdit.Password)
         if not ok:
             return
         self.password = pw or None
         self.set_modified(True)
-        self.status.setText("Password will be set when you save" if pw else "Password removed on next save")
+        self.status.setText(_t("Password will be set when you save") if pw else "Password removed on next save")
 
     def doc_info(self):
         m = self.doc.metadata or {}
         size = human(os.path.getsize(self.path)) if self.path and os.path.exists(self.path) else "not saved yet"
         QMessageBox.information(
-            self, "Document info",
+            self, _t("Document info"),
             f"File: {self.path or '(not saved yet)'}\nSize: {size}\nPages: {self.count()}\n"
             f"Title: {m.get('title') or '-'}\nAuthor: {m.get('author') or '-'}\nCreated with: {m.get('producer') or '-'}")
 
@@ -1821,7 +1821,7 @@ class DocTab(QWidget):
         self.apply_pending()
         preset = PRESETS[self.shrink_combo.currentIndex()]
         self.shrink_btn.setEnabled(False)
-        self.shrink_lbl.setText("Working...")
+        self.shrink_lbl.setText(_t("Working..."))
         self.job = ShrinkJob(self.doc.tobytes(), preset, find_ghostscript())
         self.job.finished_job.connect(self._shrink_done)
         self.job.start()
@@ -1880,7 +1880,7 @@ class DocTab(QWidget):
         self.sig_place()
 
     def sig_image(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Choose signature image", last_dir(), IMG_FILTER)
+        path, _ = QFileDialog.getOpenFileName(self, _t("Choose signature image"), last_dir(), IMG_FILTER)
         if not path:
             return
         remember_dir(path)
@@ -2224,7 +2224,7 @@ class DocTab(QWidget):
         path = self.path
         if ask_path or not path:
             start = path or os.path.join(last_dir(), self.name)
-            p, _ = QFileDialog.getSaveFileName(self, "Save PDF as", start, PDF_FILTER)
+            p, _ = QFileDialog.getSaveFileName(self, _t("Save PDF as"), start, PDF_FILTER)
             if not p:
                 return False
             path = ensure_pdf_ext(p)
@@ -2262,7 +2262,7 @@ class DocTab(QWidget):
         if self.path:
             p = self.path
         else:                                       # never saved yet: ask where
-            p, _ = QFileDialog.getSaveFileName(self, "Save for upload", os.path.join(last_dir(), base + ".pdf"), PDF_FILTER)
+            p, _ = QFileDialog.getSaveFileName(self, _t("Save for upload"), os.path.join(last_dir(), base + ".pdf"), PDF_FILTER)
             if not p:
                 return False
             p = ensure_pdf_ext(p)
@@ -2309,7 +2309,7 @@ class DocTab(QWidget):
 
     def export_images(self):
         rows = self.selected_pages() if len(self.selected_pages()) > 1 else list(range(self.count()))
-        folder = QFileDialog.getExistingDirectory(self, "Choose a folder for the pictures", last_dir())
+        folder = QFileDialog.getExistingDirectory(self, _t("Choose a folder for the pictures"), last_dir())
         if not folder:
             return
         remember_dir(folder)
@@ -2388,7 +2388,7 @@ class MainWindow(QMainWindow):
             [("settings", "settings", "Settings and help", self.settings_menu)])
         for k in ("new", "print", "pen", "pages"):       # still used by the code, now in the menus only
             self.rail.buttons.setdefault(k, QPushButton())
-        self.rail.button("pages").setCheckable(True)
+        self.rail.button(_t("pages")).setCheckable(True)
 
         self.tools = panel.ToolsPanel()
         self.tools.toolOpened.connect(self.tool_opened)
@@ -2433,7 +2433,7 @@ class MainWindow(QMainWindow):
     # ---- menu (also gives the keyboard shortcuts)
     def _menu(self):
         mb = self.menuBar()
-        fm = mb.addMenu("File")
+        fm = mb.addMenu(_t("File"))
 
         def act(menu, text, key, fn):
             a = QAction(text, self)
@@ -2445,7 +2445,7 @@ class MainWindow(QMainWindow):
 
         act(fm, "Open PDF...", "Ctrl+O", self.open_dialog)
         act(fm, "Open a folder (many PDFs at once)...", "Ctrl+Shift+O", self.add_folder)
-        self.recent_menu = fm.addMenu("Open recent")
+        self.recent_menu = fm.addMenu(_t("Open recent"))
         self.recent_menu.aboutToShow.connect(self._fill_recent)
         act(fm, "Create PDF...", "Ctrl+N", lambda: self.create_dialog())
         act(fm, "Scan from scanner or camera...", "Ctrl+Shift+N", self.scan_dialog)
@@ -2461,11 +2461,11 @@ class MainWindow(QMainWindow):
         fm.addSeparator()
         act(fm, "Exit", "Ctrl+Q", self.close)
         act(fm, "Quit (force)", "Ctrl+Shift+Q", lambda: os._exit(0))
-        em = mb.addMenu("Edit")
+        em = mb.addMenu(_t("Edit"))
         self.act_undo = act(em, "Undo", "Ctrl+Z", lambda: self._cur() and self._cur().undo())
         self.act_redo = act(em, "Redo", "Ctrl+Shift+Z", lambda: self._cur() and self._cur().redo())
         act(em, "Find a tool", "Ctrl+F", self._find_tool)
-        vm = mb.addMenu("View")
+        vm = mb.addMenu(_t("View"))
         act(vm, "Page list", "Ctrl+L", self.toggle_pages)
         act(vm, "Zoom in", "Ctrl++", lambda: self._cur() and self._cur().zoom_by(1.2))
         act(vm, "Zoom out", "Ctrl+-", lambda: self._cur() and self._cur().zoom_by(1 / 1.2))
@@ -2486,36 +2486,36 @@ class MainWindow(QMainWindow):
             a.triggered.connect(lambda checked=False, q=p: self.open_path(q))
             self.recent_menu.addAction(a)
         if not items:
-            self.recent_menu.addAction("(none)").setEnabled(False)
+            self.recent_menu.addAction(_t("(none)")).setEnabled(False)
 
     def export_menu_popup(self):
         d = self._cur()
         m = QMenu(self)
-        m.addAction("Save as …", lambda: d and d.save(True)).setEnabled(d is not None)
-        m.addAction("Save for upload …", lambda: d and d.save_for_upload()).setEnabled(d is not None)
+        m.addAction(_t("Save as …"), lambda: d and d.save(True)).setEnabled(d is not None)
+        m.addAction(_t("Save for upload …"), lambda: d and d.save_for_upload()).setEnabled(d is not None)
         m.addSeparator()
         for key in ("pdf2img", "pdf2word", "pdf2text", "extract"):
             t = ops.TOOL[key]
             a = m.addAction(ui.line_icon(t.symbol, 18, ui.ICON_INK), t.name + " …",
                             lambda k=key: self.tools.open_tool(k))
             a.setEnabled(d is not None or self.centre.currentIndex() == 2)
-        b = self.rail.button("export")
+        b = self.rail.button(_t("export"))
         m.exec(b.mapToGlobal(b.rect().topRight()))
 
     def settings_menu(self):
         m = QMenu(self)
-        m.addAction("About Digonto PDF", self.about)
-        m.addAction("Keyboard shortcuts", lambda: ui.show_all_shortcuts(self, APP_NAME))
+        m.addAction(_t("About Digonto PDF"), self.about)
+        m.addAction(_t("Keyboard shortcuts"), lambda: ui.show_all_shortcuts(self, APP_NAME))
         m.addSeparator()
-        a = m.addAction("Save every PDF as pictures (like Save for upload)")
+        a = m.addAction(_t("Save every PDF as pictures (like Save for upload)"))
         a.setCheckable(True)
         a.setChecked(office_mode())
-        a.setToolTip("Off (normal): Save keeps PDFs editable, like Acrobat. On: every save and export makes each page a clean 200 dpi picture with searchable text, like Save for upload.")
+        a.setToolTip(_t("Off (normal): Save keeps PDFs editable, like Acrobat. On: every save and export makes each page a clean 200 dpi picture with searchable text, like Save for upload."))
         a.toggled.connect(lambda on: settings().setValue("save_as_pictures", on))
         m.addSeparator()
-        m.addAction("Clear the recent files list", self._clear_recent)
-        m.addAction("Clear recent tools and favourites", self._clear_tools)
-        b = self.rail.button("settings")
+        m.addAction(_t("Clear the recent files list"), self._clear_recent)
+        m.addAction(_t("Clear recent tools and favourites"), self._clear_tools)
+        b = self.rail.button(_t("settings"))
         m.exec(b.mapToGlobal(b.rect().topRight()))
 
     def _clear_recent(self):
@@ -2557,7 +2557,7 @@ class MainWindow(QMainWindow):
         if fr is not None:
             fr.set_subtitle(d.name if d else "")
         self.rail.set_enabled(["export"], d is not None or batch > 0)
-        self.rail.button("pages").setChecked(bool(d and d.pages_box.isVisible()))
+        self.rail.button(_t("pages")).setChecked(bool(d and d.pages_box.isVisible()))
         self.tools.set_context(d is not None, batch, len(d.selected_pages()) if d else 0)
         if d is not None and self.tools.current in UI_TOOL and d.tool != UI_TOOL[self.tools.current]:
             self.tool_opened(self.tools.current)
@@ -2577,7 +2577,7 @@ class MainWindow(QMainWindow):
     def toggle_pages(self):
         d = self._cur()
         if d:
-            self.rail.button("pages").setChecked(d.toggle_pages())
+            self.rail.button(_t("pages")).setChecked(d.toggle_pages())
 
     def _page_step(self, s):
         d = self._cur()
@@ -2590,12 +2590,12 @@ class MainWindow(QMainWindow):
         d = self._cur()
         if t.kind == "ui" and d is not None:
             d.set_tool(UI_TOOL[key], self.tools.ui_box)
-            self.rail.button("pages").setChecked(d.pages_box.isVisible())
+            self.rail.button(_t("pages")).setChecked(d.pages_box.isVisible())
         elif key == "info" and d is not None:
             self._info_fields(d)
         elif key == "unlock" and d is not None:
             has = bool(d.password)
-            lab = QLabel("This PDF has a password. Press the button, then save." if has
+            lab = QLabel(_t("This PDF has a password. Press the button, then save.") if has
                          else "This PDF has no password.")
             lab.setWordWrap(True)
             self.tools.ui_box.addWidget(lab)
@@ -2734,7 +2734,7 @@ class MainWindow(QMainWindow):
         if len(files) == 1:
             name, data = files[0]
             ext = os.path.splitext(name)[1]
-            p, _ = QFileDialog.getSaveFileName(self, "Save as", os.path.join(last_dir(), name), f"*{ext}")
+            p, _ = QFileDialog.getSaveFileName(self, _t("Save as"), os.path.join(last_dir(), name), f"*{ext}")
             if not p:
                 return
             if not p.lower().endswith(ext.lower()):
@@ -2829,7 +2829,7 @@ class MainWindow(QMainWindow):
         if self.centre.currentIndex() == 2 and self.batch.files:
             paths = [f["path"] for f in self.batch.files]
         else:
-            paths, _ = QFileDialog.getOpenFileNames(self, "Choose the PDFs to put together (in this order)",
+            paths, _ = QFileDialog.getOpenFileNames(self, _t("Choose the PDFs to put together (in this order)"),
                                                     last_dir(), PDF_FILTER)
             if not paths:
                 return
@@ -2851,7 +2851,7 @@ class MainWindow(QMainWindow):
                                + (f"  Skipped: {', '.join(bad)}" if bad else ""))
 
     def compare(self, d):
-        p, _ = QFileDialog.getOpenFileName(self, "Compare with which PDF?", last_dir(), PDF_FILTER)
+        p, _ = QFileDialog.getOpenFileName(self, _t("Compare with which PDF?"), last_dir(), PDF_FILTER)
         if not p:
             return
         other = open_pdf(self, p)
@@ -2876,7 +2876,7 @@ class MainWindow(QMainWindow):
     # ---- batch (many files)
     def add_folder(self, folder=None):
         if not folder:
-            folder = QFileDialog.getExistingDirectory(self, "Choose a folder with PDF files", last_dir())
+            folder = QFileDialog.getExistingDirectory(self, _t("Choose a folder with PDF files"), last_dir())
             if not folder:
                 return
         remember_dir(os.path.join(folder, "x"))
@@ -2893,7 +2893,7 @@ class MainWindow(QMainWindow):
         self._tab_changed()
 
     def batch_add_more(self):
-        files, _ = QFileDialog.getOpenFileNames(self, "Add PDFs to the list", last_dir(), PDF_FILTER)
+        files, _ = QFileDialog.getOpenFileNames(self, _t("Add PDFs to the list"), last_dir(), PDF_FILTER)
         if files:
             self.batch.set_files(files)
             self._tab_changed()
@@ -2914,7 +2914,7 @@ class MainWindow(QMainWindow):
         ready = [f for f in self.batch.files if f["result"]]
         if not ready:
             return
-        folder = QFileDialog.getExistingDirectory(self, "Save the results in which folder?", last_dir())
+        folder = QFileDialog.getExistingDirectory(self, _t("Save the results in which folder?"), last_dir())
         if not folder:
             return
         n = 0
@@ -2971,7 +2971,7 @@ class MainWindow(QMainWindow):
         self.home.refresh()
 
     def open_dialog(self):
-        files, _ = QFileDialog.getOpenFileNames(self, "Open PDF", last_dir(), PDF_FILTER)
+        files, _ = QFileDialog.getOpenFileNames(self, _t("Open PDF"), last_dir(), PDF_FILTER)
         for f in files:
             self.open_path(f)
 
@@ -2988,7 +2988,7 @@ class MainWindow(QMainWindow):
             try:
                 self.add_doc(fitz.open(stream=dlg.result, filetype="pdf"), None, pdf_scanui.stamp_name(), True)
             except Exception as e:  # noqa: BLE001
-                QMessageBox.warning(self, "Scan", f"Could not open the scanned PDF.\n{e}")
+                QMessageBox.warning(self, _t("Scan"), f"Could not open the scanned PDF.\n{e}")
 
     def two_sides(self):
         import digonto_sides
@@ -2998,7 +2998,7 @@ class MainWindow(QMainWindow):
         try:
             self.add_doc(fitz.open(stream=d.pdf_bytes(), filetype="pdf"), None, "Two sides.pdf", True)
         except Exception as e:  # noqa: BLE001
-            QMessageBox.warning(self, "Two sides on one page", f"Could not make the page.\n{e}")
+            QMessageBox.warning(self, _t("Two sides on one page"), f"Could not make the page.\n{e}")
 
     def print_current(self):
         w = self._cur()
