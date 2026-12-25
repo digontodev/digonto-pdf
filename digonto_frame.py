@@ -1014,7 +1014,7 @@ class _Follow(QObject):
     - the + sits right after the last tab while there is room
     - tabs shrink (names shortened with ...) before anything scrolls
     - only when even the shrunk tabs do not fit: < on the left of the tabs, > and + on the right"""
-    ARROW = 30
+    ARROW = 34                        # < and > as wide as the + (34)
 
     def __init__(self, bar, button, tabwidget=None):
         super().__init__(bar)
@@ -1023,7 +1023,7 @@ class _Follow(QObject):
         self.left = self.right = None
         self.x0 = None                      # where the tab widget puts the tab row (its tab-bar left offset)
         if tabwidget is not None:
-            bar.setElideMode(Qt.ElideRight)
+            bar.setElideMode(Qt.ElideNone)      # tabs keep their full names (Razaur); the arrows come instead
             bar.setExpanding(False)
             bar.setUsesScrollButtons(True)
             bar.setStyleSheet(bar.styleSheet() + " QTabBar::scroller { width: 0px; } QTabBar QToolButton { width: 0px; border: none; background: transparent; }")
@@ -1098,6 +1098,13 @@ class _Follow(QObject):
         b.setVisible(shown)
         if self.tw is not None and shown:
             self._fit_bar()
+            if n:                              # + and arrows exactly as tall as a tab (not the whole tab row)
+                h = bar.tabRect(0).height() - int(bar.property("dg_tab_top") or 8) - 1
+                if h > 12 and getattr(self, "_h", None) != h:
+                    self._h = h
+                    for w in (b, self.left, self.right):
+                        w.setStyleSheet(f"min-height:{h}px; max-height:{h}px;")
+                        w.setFixedHeight(h)
         y = bar.y() + bar.height() - b.height()
         if self.scrolling:
             x = bar.x() + bar.width() + self.ARROW
