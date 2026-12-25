@@ -33,7 +33,6 @@ targets:
       properties:
         UILaunchScreen:
           UIColorName: LaunchBackground
-          UIImageName: LaunchLogo
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         CFBundleDocumentTypes:
