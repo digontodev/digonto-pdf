@@ -141,6 +141,18 @@ if __name__ == "__main__" and sys.argv[1] == "listing":
                 "attributes": {"description": m["description"], "keywords": m["keywords"], "supportUrl": m["support"],
                                "marketingUrl": m["marketing"], "promotionalText": m["promo"]}}})
             show("texts " + loc["attributes"]["locale"], st2, r2)
+        # App Review contact (Razaur 25 Dec 2026): only Apple sees it
+        rv = {"contactFirstName": "Razaur", "contactLastName": "Rahman", "contactPhone": "+4915228569918",
+              "contactEmail": "digontodev@proton.me", "demoAccountRequired": False,
+              "notes": "Free app, no account, no sign-in, works offline. Nothing is collected."}
+        st, r = call("GET", f"/v1/appStoreVersions/{ver['id']}/appStoreReviewDetail")
+        if st < 300 and r.get("data"):
+            rid = r["data"]["id"]
+            st, r = call("PATCH", f"/v1/appStoreReviewDetails/{rid}", {"data": {"type": "appStoreReviewDetails", "id": rid, "attributes": rv}})
+        else:
+            st, r = call("POST", "/v1/appStoreReviewDetails", {"data": {"type": "appStoreReviewDetails", "attributes": rv,
+                "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": ver["id"]}}}}})
+        show("review contact", st, r)
         # free in every country
         pp = first(f"/v1/apps/{aid}/appPricePoints?filter[territory]=USA&limit=1")
         if pp:
