@@ -1020,6 +1020,7 @@ class _Follow(QObject):
         super().__init__(bar)
         self.bar, self.button, self.tw = bar, button, tabwidget
         self.scrolling = False
+        self.cut = (0, 0)
         self.left = self.right = None
         self.x0 = None                      # where the tab widget puts the tab row (its tab-bar left offset)
         if tabwidget is not None:
@@ -1075,7 +1076,7 @@ class _Follow(QObject):
         room = max(80, room)
         if bar.maximumWidth() != room:
             bar.setMaximumWidth(room)
-        want = self.x0 + (self.ARROW if self.scrolling else 0)
+        want = self.x0 + (self.ARROW - self.cut[0] if self.scrolling else 0)
         if bar.x() != want:
             bar.move(want, bar.y())
 
@@ -1096,6 +1097,23 @@ class _Follow(QObject):
             elif self.scrolling:
                 self._set_scrolling(False)
         b.setVisible(shown)
+        self.cut = (0, bar.width())
+        if self.tw is not None and shown and self.scrolling:
+            # only whole tabs: a tab half under the < or half before the + is hidden (Razaur 2026-12-25)
+            L, R, w = 0, bar.width(), bar.width()
+            for i in range(n):
+                r = bar.tabRect(i)
+                if r.left() < -6 and r.right() >= 0:        # a few pixels (the tab's margin) do not count
+                    L = r.right() + 1
+                if r.left() < w and r.right() > w + 6:
+                    R = min(R, r.left())
+            if R - L < 40:
+                L, R = 0, w
+            self.cut = (L, R)
+            from PySide6.QtGui import QRegion
+            bar.setMask(QRegion(L, 0, R - L, bar.height()))
+        elif self.tw is not None:
+            bar.clearMask()
         if self.tw is not None and shown:
             self._fit_bar()
             if n:                              # + and arrows exactly as tall as a tab (not the whole tab row)
@@ -1107,9 +1125,9 @@ class _Follow(QObject):
                         w.setFixedHeight(h)
         y = bar.y() + bar.height() - b.height()
         if self.scrolling:
-            x = bar.x() + bar.width()          # order: <  tabs  +  >   (the + stays next to the tabs, > is last)
+            x = bar.x() + self.cut[1]          # order: <  tabs  +  >   (the + stays next to the tabs, > is last)
             bs = self._qt_buttons()
-            for arrow, ax, qb in ((self.left, bar.x() - self.ARROW, bs[0] if bs else None),
+            for arrow, ax, qb in ((self.left, bar.x() + self.cut[0] - self.ARROW, bs[0] if bs else None),
                                   (self.right, x + b.width(), bs[1] if len(bs) > 1 else None)):
                 arrow.setFixedWidth(self.ARROW)
                 arrow.move(ax, bar.y() + bar.height() - arrow.height())
