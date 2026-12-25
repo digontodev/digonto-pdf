@@ -1107,10 +1107,10 @@ class _Follow(QObject):
                         w.setFixedHeight(h)
         y = bar.y() + bar.height() - b.height()
         if self.scrolling:
-            x = bar.x() + bar.width() + self.ARROW
+            x = bar.x() + bar.width()          # order: <  tabs  +  >   (the + stays next to the tabs, > is last)
             bs = self._qt_buttons()
             for arrow, ax, qb in ((self.left, bar.x() - self.ARROW, bs[0] if bs else None),
-                                  (self.right, bar.x() + bar.width(), bs[1] if len(bs) > 1 else None)):
+                                  (self.right, x + b.width(), bs[1] if len(bs) > 1 else None)):
                 arrow.setFixedWidth(self.ARROW)
                 arrow.move(ax, bar.y() + bar.height() - arrow.height())
                 arrow.setEnabled(qb.isEnabled() if qb is not None else True)
