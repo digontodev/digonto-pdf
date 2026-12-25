@@ -98,12 +98,14 @@ if __name__ == "__main__" and sys.argv[1] == "listing":
                 st, r = call("PATCH", f"/v1/ageRatingDeclarations/{age['id']}", {"data": {"type": "ageRatingDeclarations", "id": age["id"], "attributes": attrs}})
                 if st < 300: break
                 changed = False
+                done_now = set()
                 for e in r.get("errors", []):
                     name = e.get("source", {}).get("pointer", "").split("/")[-1]
                     det = (e.get("detail") or "") + " " + (e.get("code") or "")
                     print("     ", name, "|", det[:160])
-                    if not name: continue
-                    if "Expected a STRING" in det:
+                    if not name or name in done_now: continue
+                    done_now.add(name)
+                    if "Expected a STRING" in det or "Expected one of: 'NONE'" in det:
                         if attrs.get(name) != "NONE": attrs[name] = "NONE"; changed = True
                     elif "Expected a BOOLEAN" in det:
                         if attrs.get(name) is not False: attrs[name] = False; changed = True
