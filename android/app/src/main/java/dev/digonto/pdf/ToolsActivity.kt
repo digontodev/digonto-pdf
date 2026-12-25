@@ -86,7 +86,7 @@ class ToolsActivity : AppCompatActivity() {
     private fun card(t: T): View = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(14), dp(12), dp(14), dp(12))
-        background = GradientDrawable().apply { cornerRadius = dpf(12f); setColor(Color.WHITE); setStroke(dp(1), 0xFFE5DDEF.toInt()) }
+        background = GradientDrawable().apply { cornerRadius = dpf(12f); setColor(Dg.CARD); setStroke(dp(1), 0xFFE5DDEF.toInt()) }
         addView(TextView(this@ToolsActivity).apply { text = t.title; textSize = 16f; setTextColor(Dg.INK); setTypeface(typeface, Typeface.BOLD) })
         addView(TextView(this@ToolsActivity).apply { text = t.about; textSize = 13f; setTextColor(Dg.SOFT) })
         setOnClickListener { start(t.key) }
