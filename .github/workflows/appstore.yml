@@ -45,7 +45,9 @@ jobs:
           cd app/ios; NAME=$(grep -m1 '^name:' project.yml | awk '{print $2}')
           xcodebuild -project "$NAME.xcodeproj" -scheme "$NAME" -sdk iphonesimulator -configuration Debug -derivedDataPath dd \
             -skipPackagePluginValidation -skipMacroValidation CODE_SIGNING_ALLOWED=NO build > xb.log 2>&1 || { grep -E "error:" xb.log | head -30; exit 1; }
-          echo "APP=$PWD/dd/Build/Products/Debug-iphonesimulator/$NAME.app" >> "$GITHUB_ENV"
+          APPDIR=$(ls -d "$PWD"/dd/Build/Products/Debug-iphonesimulator/*.app | head -1)   # product name can differ from the project name
+          echo "built: $APPDIR"
+          echo "APP=$APPDIR" >> "$GITHUB_ENV"
       - name: Screenshots (iPhone and iPad, light and dark)
         run: |
           mkdir -p shots
@@ -65,6 +67,7 @@ jobs:
             done
             xcrun simctl shutdown "$U"; xcrun simctl delete "$U"
           }
+          BID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
           shot "iPhone [0-9]+ Pro Max" iphone
           shot "iPad Pro 13-inch" ipad
           sips -g pixelWidth -g pixelHeight shots/*.png
