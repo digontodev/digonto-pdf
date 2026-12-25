@@ -35,9 +35,12 @@ struct DigontoPDFApp: App {
     @StateObject private var library = Library()
     var body: some Scene {
         WindowGroup {
-            HomeView()
-                .environmentObject(library)
-                .tint(Dg.wine)
+            OpeningHost(title: "Digonto PDF") {
+                HomeView()
+                    .environmentObject(library)
+                    .tint(Dg.wine)
+        
+            }
         }
     }
 }
