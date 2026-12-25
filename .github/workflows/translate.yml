@@ -14,6 +14,9 @@ jobs:
       - uses: actions/checkout@v5
       - run: pip install -q argostranslate
       - run: mkdir -p out && python3 .github/i18n/translate.py "${{ inputs.langs }}"
+        env:
+          TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD: "1"   # the sentence splitter model is an older torch file
+          ARGOS_DEVICE_TYPE: cpu
       - name: Push the translations
         run: |
           git config user.name Digonto; git config user.email digontodev@proton.me

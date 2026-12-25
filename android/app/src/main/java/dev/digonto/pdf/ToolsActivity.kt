@@ -58,12 +58,12 @@ class ToolsActivity : AppCompatActivity() {
         val uri = intent.data ?: run { finish(); return }
         name = Files.nameOf(this, uri).removeSuffix(".pdf").removeSuffix(".PDF")
         val src = try { PdfTools.copyIn(this, uri, "source.pdf") } catch (e: Exception) {
-            Toast.makeText(this, "The PDF could not be read.", Toast.LENGTH_LONG).show(); finish(); return
+            Toast.makeText(this, tr("The PDF could not be read."), Toast.LENGTH_LONG).show(); finish(); return
         }
         tools = PdfTools(this, src, name)
 
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Dg.PAPER) }
-        root.addView(header("PDF tools", name) { finish() })
+        root.addView(header(tr("PDF tools"), name) { finish() })
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(6), dp(14), dp(24)) }
         var group = ""
         for (t in list) {
@@ -123,7 +123,7 @@ class ToolsActivity : AppCompatActivity() {
         }
         fun show(title: String, ok: String, run: () -> Unit) {
             AlertDialog.Builder(this@ToolsActivity).setTitle(title).setView(ScrollView(this@ToolsActivity).apply { addView(box) })
-                .setPositiveButton(ok) { _, _ -> run() }.setNegativeButton("Cancel", null).show()
+                .setPositiveButton(ok) { _, _ -> run() }.setNegativeButton(tr("Cancel"), null).show()
         }
     }
 
@@ -133,82 +133,82 @@ class ToolsActivity : AppCompatActivity() {
         val f = Form()
         when (key) {
             "split" -> {
-                val how = f.choice("How", listOf("Every page on its own", "Every N pages", "By ranges"))
+                val how = f.choice(tr("How"), listOf("Every page on its own", "Every N pages", "By ranges"))
                 val every = f.text("N (pages per file)", "2", number = true)
                 val ranges = f.text("Parts (when 'by ranges')", "", "1-3; 4-9; 10-")
                 val nm = f.text("File name", name, "the files are called  <name> 01 - page 1.pdf …")
-                f.show("Split", "Split") {
+                f.show(tr("Split"), "Split") {
                     runTool { p -> tools.split(how.selectedItemPosition, every.text.toString().toIntOrNull() ?: 1, ranges.text.toString(), nm.text.toString(), p) }
                 }
             }
             "merge" -> {
-                Toast.makeText(this, "Choose the PDFs to put after this one", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, tr("Choose the PDFs to put after this one"), Toast.LENGTH_SHORT).show()
                 pickMore.launch(arrayOf("application/pdf"))
             }
             "organise" -> startActivity(Intent(this, OrganiseActivity::class.java).setData(intent.data).putExtra("password", tools.password))
             "sign" -> startActivity(Intent(this, SignActivity::class.java).setData(intent.data).putExtra("password", tools.password))
             "rotate" -> {
-                val a = f.choice("Turn", listOf("Right (90°)", "Left (90°)", "Upside down (180°)"))
+                val a = f.choice(tr("Turn"), listOf("Right (90°)", "Left (90°)", "Upside down (180°)"))
                 val w = f.text("Pages", "", pagesHint)
-                f.show("Rotate", "Rotate") { runTool { tools.rotate(intArrayOf(90, 270, 180)[a.selectedItemPosition], w.text.toString()) } }
+                f.show(tr("Rotate"), "Rotate") { runTool { tools.rotate(intArrayOf(90, 270, 180)[a.selectedItemPosition], w.text.toString()) } }
             }
-            "remove" -> { val w = f.text("Pages to remove", "", "e.g. 2, 5-7"); f.show("Remove pages", "Remove") { runTool { tools.remove(w.text.toString()) } } }
-            "extract" -> { val w = f.text("Pages to keep in the new PDF", "", "e.g. 1-3, 6"); f.show("Extract pages", "Extract") { runTool { tools.extract(w.text.toString()) } } }
+            "remove" -> { val w = f.text("Pages to remove", "", "e.g. 2, 5-7"); f.show(tr("Remove pages"), "Remove") { runTool { tools.remove(w.text.toString()) } } }
+            "extract" -> { val w = f.text("Pages to keep in the new PDF", "", "e.g. 1-3, 6"); f.show(tr("Extract pages"), "Extract") { runTool { tools.extract(w.text.toString()) } } }
             "numbers" -> {
-                val where = f.choice("Where", listOf("Bottom centre", "Bottom right", "Bottom left", "Top centre", "Top right"))
-                val look = f.choice("Look", listOf("1", "Page 1", "1 / N", "Page 1 of N"), 2)
+                val where = f.choice(tr("Where"), listOf("Bottom centre", "Bottom right", "Bottom left", "Top centre", "Top right"))
+                val look = f.choice(tr("Look"), listOf("1", "Page 1", "1 / N", "Page 1 of N"), 2)
                 val first = f.text("First number", "1", number = true)
                 val size = f.text("Size", "10", number = true)
-                f.show("Page numbers", "Add numbers") {
+                f.show(tr("Page numbers"), "Add numbers") {
                     runTool { tools.pageNumbers(where.selectedItemPosition, look.selectedItemPosition, first.text.toString().toIntOrNull() ?: 1, (size.text.toString().toFloatOrNull() ?: 10f).coerceIn(6f, 30f)) }
                 }
             }
             "clean" -> {
-                val m = f.choice("Clean-up", listOf("Clean · colours kept", "Black & white"))
-                f.label("For scanned pages: each page becomes a picture.")
-                f.show("Clean up scans", "Clean up") { runTool { p -> tools.cleanScans(if (m.selectedItemPosition == 0) Processing.MODE_CLEAN else Processing.MODE_GRAY, p) } }
+                val m = f.choice(tr("Clean-up"), listOf("Clean · colours kept", "Black & white"))
+                f.label(tr("For scanned pages: each page becomes a picture."))
+                f.show(tr("Clean up scans"), "Clean up") { runTool { p -> tools.cleanScans(if (m.selectedItemPosition == 0) Processing.MODE_CLEAN else Processing.MODE_GRAY, p) } }
             }
             "blank" -> {
-                val s = f.choice("Which pages count as blank", listOf("Only empty pages", "Normal", "Also nearly empty pages"), 1)
-                f.show("Remove blank pages", "Remove blank pages") { runTool { p -> tools.removeBlank(s.selectedItemPosition, p) } }
+                val s = f.choice(tr("Which pages count as blank"), listOf("Only empty pages", "Normal", "Also nearly empty pages"), 1)
+                f.show(tr("Remove blank pages"), "Remove blank pages") { runTool { p -> tools.removeBlank(s.selectedItemPosition, p) } }
             }
             "compress" -> {
-                val s = f.choice("Size", listOf("Smallest - screen, WhatsApp, email", "Small - good quality (recommended)", "Larger - for printing"), 1)
-                f.show("Compress", "Compress") { runTool { p -> tools.compress(s.selectedItemPosition, p) } }
+                val s = f.choice(tr("Size"), listOf("Smallest - screen, WhatsApp, email", "Small - good quality (recommended)", "Larger - for printing"), 1)
+                f.show(tr("Compress"), "Compress") { runTool { p -> tools.compress(s.selectedItemPosition, p) } }
             }
             "images" -> {
-                val fmt = f.choice("Format", listOf("PNG", "JPG"))
+                val fmt = f.choice(tr("Format"), listOf("PNG", "JPG"))
                 val dpi = f.text("Quality (dpi)", "150", number = true)
                 val w = f.text("Pages", "", pagesHint)
-                f.show("PDF to images", "Save pictures") {
+                f.show(tr("PDF to images"), "Save pictures") {
                     runTool { p -> tools.toImages(fmt.selectedItemPosition == 0, (dpi.text.toString().toIntOrNull() ?: 150).coerceIn(50, 600), w.text.toString(), p) }
                 }
             }
             "text" -> runTool { tools.toText() }
             "watermark" -> {
                 val t = f.text("Text", "DRAFT")
-                val o = f.slider("See-through", 30)
+                val o = f.slider(tr("See-through"), 30)
                 val d = f.check("Diagonal", true)
                 val w = f.text("Pages", "", pagesHint)
-                f.show("Watermark", "Add watermark") { runTool { tools.watermark(t.text.toString(), (o.progress.coerceIn(5, 90)) / 100f, d.isChecked, w.text.toString()) } }
+                f.show(tr("Watermark"), "Add watermark") { runTool { tools.watermark(t.text.toString(), (o.progress.coerceIn(5, 90)) / 100f, d.isChecked, w.text.toString()) } }
             }
             "lock" -> {
                 val a = f.text("Password", "", secret = true)
                 val b = f.text("Again", "", secret = true)
-                f.show("Add password", "Set password") {
-                    if (a.text.toString() != b.text.toString()) toast("The two passwords are not the same.")
+                f.show(tr("Add password"), "Set password") {
+                    if (a.text.toString() != b.text.toString()) toast(tr("The two passwords are not the same."))
                     else runTool { tools.lock(a.text.toString()) }
                 }
             }
             "unlock" -> runTool { tools.unlock() }
             "pictures" -> {
                 val m = f.text("Skip pictures smaller than (pixels)", "64", number = true)
-                f.show("Extract images", "Save pictures") { runTool { p -> tools.extractImages(m.text.toString().toIntOrNull() ?: 64, p) } }
+                f.show(tr("Extract images"), "Save pictures") { runTool { p -> tools.extractImages(m.text.toString().toIntOrNull() ?: 64, p) } }
             }
             "info" -> lifecycleScope.launch {
                 try {
                     val s = withContext(Dispatchers.IO) { tools.info() }
-                    AlertDialog.Builder(this@ToolsActivity).setTitle(name).setMessage(s).setPositiveButton("OK", null).show()
+                    AlertDialog.Builder(this@ToolsActivity).setTitle(name).setMessage(s).setPositiveButton(tr("OK"), null).show()
                 } catch (e: NeedPassword) { askPassword { start("info") } } catch (e: Exception) { toast(e.message ?: "Could not read it.") }
             }
         }
@@ -225,7 +225,7 @@ class ToolsActivity : AppCompatActivity() {
     // ---------------------------------------------------------------- running a tool
     private fun runTool(job: (progress: (Int, Int) -> Unit) -> ToolResult) {
         val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { isIndeterminate = true }
-        val wait = AlertDialog.Builder(this).setTitle("Working …")
+        val wait = AlertDialog.Builder(this).setTitle(tr("Working …"))
             .setView(FrameLayout(this).apply { setPadding(dp(22), dp(10), dp(22), 0); addView(bar) })
             .setCancelable(false).show()
         lifecycleScope.launch {
@@ -243,7 +243,7 @@ class ToolsActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 wait.dismiss(); toast("It did not work: ${e.message}")
             } catch (e: OutOfMemoryError) {
-                wait.dismiss(); toast("This PDF is too big for the phone's memory.")
+                wait.dismiss(); toast(tr("This PDF is too big for the phone's memory."))
             }
         }
     }
@@ -257,9 +257,9 @@ class ToolsActivity : AppCompatActivity() {
                 return
             }
         }
-        val b = AlertDialog.Builder(this).setTitle("Done").setMessage(r.message + (r.folder?.let { "\n\nSaved in $it." } ?: ""))
-            .setPositiveButton("OK", null)
-        if (r.uris.isNotEmpty()) b.setNeutralButton("Share") { _, _ -> share(r.uris) }
+        val b = AlertDialog.Builder(this).setTitle(tr("Done")).setMessage(r.message + (r.folder?.let { "\n\nSaved in $it." } ?: ""))
+            .setPositiveButton(tr("OK"), null)
+        if (r.uris.isNotEmpty()) b.setNeutralButton(tr("Share")) { _, _ -> share(r.uris) }
         b.show()
     }
 
@@ -272,13 +272,13 @@ class ToolsActivity : AppCompatActivity() {
     }
 
     private fun askPassword(again: () -> Unit) {
-        val e = EditText(this).apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD; hint = "Password" }
+        val e = EditText(this).apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD; hint = tr("Password") }
         val box = FrameLayout(this).apply { setPadding(dp(22), dp(6), dp(22), 0); addView(e) }
         AlertDialog.Builder(this)
             .setTitle(if (tools.password == null) "This PDF has a password" else "Wrong password - try again")
             .setView(box)
-            .setPositiveButton("Open") { _, _ -> tools.password = e.text.toString(); again() }
-            .setNegativeButton("Cancel", null).show()
+            .setPositiveButton(tr("Open")) { _, _ -> tools.password = e.text.toString(); again() }
+            .setNegativeButton(tr("Cancel"), null).show()
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()

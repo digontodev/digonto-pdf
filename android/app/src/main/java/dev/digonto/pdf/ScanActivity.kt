@@ -53,7 +53,7 @@ class ScanActivity : AppCompatActivity() {
 
     private val askCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) startCamera() else {
-            Toast.makeText(this, "Digonto PDF needs the camera to scan pages.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, tr("Digonto PDF needs the camera to scan pages."), Toast.LENGTH_LONG).show()
             finish()
         }
     }
@@ -75,7 +75,7 @@ class ScanActivity : AppCompatActivity() {
             setTextColor(Color.WHITE)
             setPadding(dp(14), dp(7), dp(14), dp(7))
             background = GradientDrawable().apply { cornerRadius = dpf(16f); setColor(0x88000000.toInt()) }
-            text = "Hold the phone over the page"
+            text = tr("Hold the phone over the page")
         }
         root.addView(hint, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply { topMargin = dp(76) })
 
@@ -84,15 +84,15 @@ class ScanActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(14), dp(14), dp(14), dp(14))
         }
-        top.addView(glassButton("✕ Close") { finish() })
+        top.addView(glassButton(tr("✕ Close")) { finish() })
         top.addView(android.view.View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        autoBtn = glassButton("Auto: on") { toggleAuto() }
+        autoBtn = glassButton(tr("Auto: on")) { toggleAuto() }
         top.addView(autoBtn)
         top.addView(android.view.View(this).lp(dp(8), 1))
-        flashBtn = glassButton("Light: off") { toggleFlash() }
+        flashBtn = glassButton(tr("Light: off")) { toggleFlash() }
         top.addView(flashBtn)
         top.addView(android.view.View(this).lp(dp(8), 1))
-        top.addView(glassButton("Pictures…") { pickPictures.launch("image/*") })
+        top.addView(glassButton(tr("Pictures…")) { pickPictures.launch("image/*") })
         root.addView(top, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP))
 
         val bottom = LinearLayout(this).apply {
@@ -126,13 +126,13 @@ class ScanActivity : AppCompatActivity() {
                 gradientType = GradientDrawable.LINEAR_GRADIENT
                 setStroke(dp(5), Color.WHITE)
             }
-            contentDescription = "Take a picture of the page"
+            contentDescription = tr("Take a picture of the page")
             setOnClickListener { takePage() }
         }
         bottom.addView(shutter, LinearLayout.LayoutParams(dp(76), dp(76)))
 
         val doneBox = FrameLayout(this)
-        doneBox.addView(glassButton("Done ›") { done() }, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER_VERTICAL or Gravity.END))
+        doneBox.addView(glassButton(tr("Done ›")) { done() }, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER_VERTICAL or Gravity.END))
         bottom.addView(doneBox, LinearLayout.LayoutParams(0, dp(76), 1f))
         root.addView(bottom, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
         setContentView(root)
@@ -211,12 +211,12 @@ class ScanActivity : AppCompatActivity() {
         outline.corners = smooth
         if (c == null) {
             steadySince = 0; needMove = false
-            hint.text = "Hold the phone over the page"
+            hint.text = tr("Hold the phone over the page")
             return
         }
         if (moved) { steadySince = now; if (needMove && now - lastShot > 1500) needMove = false }
-        if (!auto) { hint.text = "Page found - press the button"; return }
-        if (needMove) { hint.text = "Done - next page"; return }
+        if (!auto) { hint.text = tr("Page found - press the button"); return }
+        if (needMove) { hint.text = tr("Done - next page"); return }
         val held = now - steadySince
         hint.text = if (held < 400) "Page found - hold still" else "Hold still …"
         outline.progress = (held / 1300f).coerceIn(0f, 1f)
@@ -281,7 +281,7 @@ class ScanActivity : AppCompatActivity() {
 
     private fun done() {
         if (Session.pages.isEmpty()) {
-            Toast.makeText(this, "Take a picture of a page first.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, tr("Take a picture of a page first."), Toast.LENGTH_SHORT).show()
             return
         }
         startActivity(Intent(this, ReviewActivity::class.java))
