@@ -18,7 +18,9 @@
     "digonto_sides.py",
     "requirements.txt",
     "assets",
-    "README.txt"
+    "README.txt",
+    "digonto_i18n.py",
+    "i18n"
   ],
   "requirements": "requirements.txt",
   "check": "import PySide6.QtWidgets, PySide6.QtSvg, pymupdf, numpy",

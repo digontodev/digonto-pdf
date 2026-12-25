@@ -1,4 +1,10 @@
 """The "Scan from …" window of Digonto PDF: scanner (network / USB) or camera -> pages -> one PDF (+ OCR)."""
+try:
+    from digonto_i18n import tr as _t
+except ImportError:  # pragma: no cover
+    def _t(s):
+        return s
+
 import threading
 import time
 
@@ -129,7 +135,7 @@ class CornerView(QWidget):
 class ScanDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Scan from scanner or camera")
+        self.setWindowTitle(_t("Scan from scanner or camera"))
         self.resize(980, 700)
         self.result = None                   # PDF bytes
         self.pages = []                      # [(bytes, dpi or None)]
@@ -142,13 +148,13 @@ class ScanDialog(QDialog):
         v = QVBoxLayout(self)
         # source + options
         top = QHBoxLayout()
-        top.addWidget(QLabel("Scan from"))
+        top.addWidget(QLabel(_t("Scan from")))
         self.src = QComboBox()
         self.src.setMinimumWidth(300)
         self.src.currentIndexChanged.connect(self._src_changed)
         self.src.activated.connect(self._src_activated)
         top.addWidget(self.src, 1)
-        again = QPushButton("Look again")
+        again = QPushButton(_t("Look again"))
         again.clicked.connect(self.find)
         top.addWidget(again)
         v.addLayout(top)
@@ -161,7 +167,7 @@ class ScanDialog(QDialog):
         self.dpi.setCurrentText("300")
         self.paper = QComboBox()
         self.paper.addItems(list(acq.PAPER))
-        self.feeder = QCheckBox("Document feeder (many pages)")
+        self.feeder = QCheckBox(_t("Document feeder (many pages)"))
         for lab, w in (("Colour", self.mode), ("dpi", self.dpi), ("Paper", self.paper)):
             opts.addWidget(QLabel(lab))
             opts.addWidget(w)
@@ -173,12 +179,12 @@ class ScanDialog(QDialog):
         sc = QWidget()
         sl = QVBoxLayout(sc)
         sl.addStretch(1)
-        self.scan_btn = QPushButton("Scan a page")
+        self.scan_btn = QPushButton(_t("Scan a page"))
         ui.primary(self.scan_btn)
         self.scan_btn.setMinimumHeight(44)
         self.scan_btn.clicked.connect(self.scan_now)
         sl.addWidget(self.scan_btn, 0, Qt.AlignCenter)
-        self.hint = QLabel("Looking for scanners …")
+        self.hint = QLabel(_t("Looking for scanners …"))
         self.hint.setAlignment(Qt.AlignCenter)
         self.hint.setWordWrap(True)
         sl.addWidget(self.hint)
@@ -187,7 +193,7 @@ class ScanDialog(QDialog):
         cam = QWidget()
         cl = QVBoxLayout(cam)
         self.cam_stack = QStackedWidget()
-        self.live = QLabel("Starting the camera …")
+        self.live = QLabel(_t("Starting the camera …"))
         self.live.setAlignment(Qt.AlignCenter)
         self.live.setMinimumHeight(320)
         self.cam_stack.addWidget(self.live)
@@ -195,23 +201,23 @@ class ScanDialog(QDialog):
         self.cam_stack.addWidget(self.corners)
         cl.addWidget(self.cam_stack, 1)
         crow = QHBoxLayout()
-        self.shot = QPushButton("Take picture")
+        self.shot = QPushButton(_t("Take picture"))
         ui.primary(self.shot)
         self.shot.clicked.connect(self.take_picture)
-        self.retake = QPushButton("Again")
+        self.retake = QPushButton(_t("Again"))
         self.retake.clicked.connect(lambda: self.cam_stack.setCurrentIndex(0))
-        self.use = QPushButton("Use this page")
+        self.use = QPushButton(_t("Use this page"))
         ui.primary(self.use)
         self.use.clicked.connect(self.use_picture)
         for b in (self.shot, self.retake, self.use):
             crow.addWidget(b)
         crow.addStretch(1)
-        crow.addWidget(QLabel("Drag the white dots onto the page corners."))
+        crow.addWidget(QLabel(_t("Drag the white dots onto the page corners.")))
         cl.addLayout(crow)
         self.mid.addWidget(cam)
         v.addWidget(self.mid, 1)
         # pages
-        v.addWidget(QLabel("Pages (drag to change the order, Delete removes one):"))
+        v.addWidget(QLabel(_t("Pages (drag to change the order, Delete removes one):")))
         self.strip = QListWidget()
         self.strip.setViewMode(QListWidget.IconMode)
         self.strip.setIconSize(QSize(96, 130))
@@ -223,9 +229,9 @@ class ScanDialog(QDialog):
         v.addWidget(self.strip)
         # finish
         bottom = QHBoxLayout()
-        self.clean = QCheckBox("Clean up (straight, white paper - colours stay)")
+        self.clean = QCheckBox(_t("Clean up (straight, white paper - colours stay)"))
         self.clean.setChecked(True)
-        self.ocr = QCheckBox("Make the text searchable (OCR)")
+        self.ocr = QCheckBox(_t("Make the text searchable (OCR)"))
         self.ocr.setChecked(True)
         self.lang = QComboBox()
         try:
@@ -245,9 +251,9 @@ class ScanDialog(QDialog):
         bottom.addWidget(self.lang)
         bottom.addStretch(1)
         bottom.addWidget(self.progress)
-        cancel = QPushButton("Cancel")
+        cancel = QPushButton(_t("Cancel"))
         cancel.clicked.connect(self.reject)
-        self.make = QPushButton("Make PDF")
+        self.make = QPushButton(_t("Make PDF"))
         ui.primary(self.make)
         self.make.clicked.connect(self.make_pdf)
         bottom.addWidget(cancel)
@@ -288,7 +294,7 @@ class ScanDialog(QDialog):
         self._src_changed()
 
     def find(self):
-        self.hint.setText("Looking for scanners on this computer and the home network …")
+        self.hint.setText(_t("Looking for scanners on this computer and the home network …"))
 
         def work():
             try:
@@ -330,13 +336,13 @@ class ScanDialog(QDialog):
         data = self.src.currentData()
         if not data or data[0] != "addr":
             return
-        addr, ok = QInputDialog.getText(self, "Network scanner", "Its address (e.g. 192.168.1.20):")
+        addr, ok = QInputDialog.getText(self, _t("Network scanner"), "Its address (e.g. 192.168.1.20):")
         if not (ok and addr.strip()):
             return
         try:
             d = acq.escl_device(addr)
         except Exception as e:  # noqa: BLE001
-            QMessageBox.warning(self, "Scanner", str(e))
+            QMessageBox.warning(self, _t("Scanner"), str(e))
             return
         self.devices.append(d)
         self._fill_sources(self.devices)
@@ -367,7 +373,7 @@ class ScanDialog(QDialog):
     def _got_pages(self, pages, dpi, err):
         self._busy(False)
         if err:
-            QMessageBox.warning(self, "Scan", f"The scanner did not scan:\n{err}")
+            QMessageBox.warning(self, _t("Scan"), f"The scanner did not scan:\n{err}")
             return
         for p in pages:
             self._add_page(p, dpi)
@@ -454,7 +460,7 @@ class ScanDialog(QDialog):
     def make_pdf(self):
         order = [self.strip.item(i).data(Qt.UserRole) for i in range(self.strip.count())]
         if not order:
-            QMessageBox.information(self, "Scan", "Scan or take a picture of a page first.")
+            QMessageBox.information(self, _t("Scan"), "Scan or take a picture of a page first.")
             return
         pages = [self.pages[i] for i in order]
         clean = self.clean.isChecked()
@@ -474,7 +480,7 @@ class ScanDialog(QDialog):
     def _made(self, pdf, err):
         self._busy(False)
         if err:
-            QMessageBox.warning(self, "Scan", f"Could not make the PDF:\n{err}")
+            QMessageBox.warning(self, _t("Scan"), f"Could not make the PDF:\n{err}")
             return
         self.result = pdf
         self.accept()

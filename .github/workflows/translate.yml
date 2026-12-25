@@ -1,5 +1,6 @@
 name: Translate app texts
-# translates .github/i18n/strings-en.json into the Digonto languages with Argos Translate and pushes them to branch i18n-out
+# translates .github/i18n/strings-en.json into the Digonto languages with Argos Translate (one job per language,
+# in parallel) and pushes them to branch i18n-out
 on:
   workflow_dispatch:
     inputs:
@@ -7,18 +8,45 @@ on:
 permissions:
   contents: write
 jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      langs: ${{ steps.m.outputs.langs }}
+    steps:
+      - id: m
+        run: echo "langs=$(echo '${{ inputs.langs }}' | python3 -c 'import sys,json;print(json.dumps(sys.stdin.read().strip().split(",")))')" >> "$GITHUB_OUTPUT"
   translate:
+    needs: plan
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: ${{ fromJSON(needs.plan.outputs.langs) }}
     steps:
       - uses: actions/checkout@v5
       - run: pip install -q "torch==2.5.1" --index-url https://download.pytorch.org/whl/cpu && pip install -q argostranslate
-      - run: mkdir -p out && python3 .github/i18n/translate.py "${{ inputs.langs }}"
+      - run: mkdir -p out && python3 .github/i18n/translate.py "${{ matrix.lang }}"
         env:
           TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD: "1"   # the sentence splitter model is an older torch file
           ARGOS_DEVICE_TYPE: cpu
+      - uses: actions/upload-artifact@v5
+        with:
+          name: strings-${{ matrix.lang }}
+          path: out/strings-${{ matrix.lang }}.json
+  push:
+    needs: translate
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          path: out
+          merge-multiple: true
       - name: Push the translations
         run: |
+          ls out
           git config user.name Digonto; git config user.email digontodev@proton.me
           git checkout --orphan i18n-out && git rm -rqf . && mkdir -p i18n && cp out/*.json i18n/ && git add i18n
           git commit -qm "App translations $(date -u +%F)" && git push -f origin HEAD:i18n-out

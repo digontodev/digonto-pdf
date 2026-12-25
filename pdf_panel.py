@@ -1,5 +1,11 @@
 """Digonto PDF window parts: the tools panel on the right, the batch list, the before/after slider and the
 background worker that runs the tools (so the window never freezes)."""
+try:
+    from digonto_i18n import tr as _t
+except ImportError:  # pragma: no cover
+    def _t(s):
+        return s
+
 import os
 import time
 
@@ -275,7 +281,7 @@ class ToolsPanel(QFrame):
         lv.setContentsMargins(12, 12, 12, 8)
         lv.setSpacing(4)
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Search tools")
+        self.search.setPlaceholderText(_t("Search tools"))
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self.fill)
         lv.addWidget(self.search)
@@ -291,7 +297,7 @@ class ToolsPanel(QFrame):
         self.list.setContextMenuPolicy(Qt.CustomContextMenu)
         self.list.customContextMenuRequested.connect(self._menu)
         lv.addWidget(self.list, 1)
-        hint = QLabel("Right-click a tool to add it to your favourites")
+        hint = QLabel(_t("Right-click a tool to add it to your favourites"))
         hint.setObjectName("dgTip")
         hint.setWordWrap(True)
         hint.setStyleSheet(f"color:{SOFT}; font-size:10.5px;")
@@ -373,9 +379,9 @@ class ToolsPanel(QFrame):
         favs = self.favourites()
         m = QMenu(self)
         if key in favs:
-            a = m.addAction("Remove from favourites")
+            a = m.addAction(_t("Remove from favourites"))
         else:
-            a = m.addAction("Add to favourites ★")
+            a = m.addAction(_t("Add to favourites ★"))
         if m.exec(self.list.mapToGlobal(pos)) is a:
             favs = [k for k in favs if k != key] if key in favs else favs + [key]
             settings().setValue("tools/fav", favs)
@@ -430,7 +436,7 @@ class ToolsPanel(QFrame):
         back.setObjectName("dgBack")
         back.setIcon(ui.line_icon("back", 18))
         back.setIconSize(QSize(18, 18))
-        back.setToolTip("Back to all tools")
+        back.setToolTip(_t("Back to all tools"))
         back.clicked.connect(self.back)
         head.addWidget(back)
         title = QLabel(t.name)
@@ -449,7 +455,7 @@ class ToolsPanel(QFrame):
         self.ui_box.setSpacing(6)
         v.addLayout(self.ui_box)
         if t.key == "ocr" and not scan.tessdata_ok():
-            warn = QLabel("The OCR language files are missing - please reinstall Digonto PDF.")
+            warn = QLabel(_t("The OCR language files are missing - please reinstall Digonto PDF."))
             warn.setWordWrap(True)
             warn.setStyleSheet("color:#B3261E;")
             v.addWidget(warn)
@@ -479,11 +485,11 @@ class ToolsPanel(QFrame):
         row = QHBoxLayout()
         self.preview_btn = None
         if t.preview:
-            self.preview_btn = QPushButton("Preview")
-            self.preview_btn.setToolTip("Before / after on the page you are looking at")
+            self.preview_btn = QPushButton(_t("Preview"))
+            self.preview_btn.setToolTip(_t("Before / after on the page you are looking at"))
             self.preview_btn.clicked.connect(lambda: self.previewClicked.emit(self.current, self.values()))
             row.addWidget(self.preview_btn)
-        self.stop_btn = QPushButton("Stop")
+        self.stop_btn = QPushButton(_t("Stop"))
         self.stop_btn.clicked.connect(self.stopClicked.emit)
         self.stop_btn.hide()
         row.addWidget(self.stop_btn)
@@ -591,22 +597,22 @@ class BatchView(QWidget):
         self.total = QLabel("")
         v.addWidget(self.total)
         row = QHBoxLayout()
-        b_add = QPushButton("  Add more")
+        b_add = QPushButton(_t("  Add more"))
         b_add.setObjectName("dgPlain")
         b_add.setIcon(ui.line_icon("new", 18))
         b_add.clicked.connect(self.addMore.emit)
         row.addWidget(b_add)
-        b_clear = QPushButton("Close list")
+        b_clear = QPushButton(_t("Close list"))
         b_clear.setObjectName("dgPlain")
         b_clear.clicked.connect(self.clear.emit)
         row.addWidget(b_clear)
         row.addStretch(1)
-        self.stop_btn = QPushButton("Stop")
+        self.stop_btn = QPushButton(_t("Stop"))
         self.stop_btn.setObjectName("dgPlain")
         self.stop_btn.clicked.connect(self.stop.emit)
         self.stop_btn.hide()
         row.addWidget(self.stop_btn)
-        self.save_btn = QPushButton("  Save all …")
+        self.save_btn = QPushButton(_t("  Save all …"))
         self.save_btn.setObjectName("dgPrimary")
         self.save_btn.setIcon(ui.line_icon("save", 18))
         self.save_btn.clicked.connect(self.saveAll.emit)
@@ -730,7 +736,7 @@ class BeforeAfter(QWidget):
         self.split = 0.5
         self.setMouseTracking(True)
         self.setCursor(Qt.SplitHCursor)
-        self.close_btn = QPushButton("  Close preview", self)
+        self.close_btn = QPushButton(_t("  Close preview"), self)
         self.close_btn.setObjectName("dgPlain")
         self.close_btn.setStyleSheet(ui.SHELL_QSS)
         self.close_btn.setIcon(ui.line_icon("close", 16))
