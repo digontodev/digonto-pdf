@@ -1010,14 +1010,74 @@ class _Snug(QObject):
 
 
 class _Follow(QObject):
-    def __init__(self, bar, button):
+    """keeps the tab row tidy (Razaur 2026-12-25):
+    - the + sits right after the last tab while there is room
+    - tabs shrink (names shortened with ...) before anything scrolls
+    - only when even the shrunk tabs do not fit: < on the left of the tabs, > and + on the right"""
+    ARROW = 30
+
+    def __init__(self, bar, button, tabwidget=None):
         super().__init__(bar)
-        self.bar, self.button = bar, button
+        self.bar, self.button, self.tw = bar, button, tabwidget
+        self.scrolling = False
+        self.left = self.right = None
+        self.x0 = None                      # where the tab widget puts the tab row (its tab-bar left offset)
+        if tabwidget is not None:
+            bar.setElideMode(Qt.ElideRight)
+            bar.setExpanding(False)
+            bar.setUsesScrollButtons(True)
+            bar.setStyleSheet(bar.styleSheet() + " QTabBar::scroller { width: 0px; } QTabBar QToolButton { width: 0px; border: none; background: transparent; }")
+            par = bar.parentWidget()
+            self.left = self._arrow("M14.5 5.5 8 12l6.5 6.5", "Earlier tabs", par, 0)
+            self.right = self._arrow("M9.5 5.5 16 12l-6.5 6.5", "More tabs", par, 1)
+            tabwidget.installEventFilter(self)
+
+    def _arrow(self, d, tip, parent, side):
+        b = new_tab_button(None, tip)
+        b.setIcon(stroke_icon(d, 20, "#B8A8CF", 2.0))
+        b.setParent(parent)
+        b.hide()
+        b.clicked.connect(lambda _=False, k=side: self._scroll(k))
+        b.setAutoRepeat(True)
+        return b
+
+    def _qt_buttons(self):
+        """the tab bar's own scroll buttons (hidden at width 0): [left, right] by position"""
+        from PySide6.QtWidgets import QToolButton
+        bs = [c for c in self.bar.findChildren(QToolButton) if c.parentWidget() is self.bar]
+        return bs[:2]
+
+    def _scroll(self, side):
+        bs = self._qt_buttons()
+        if len(bs) == 2:
+            bs[side].click()
+            QTimer.singleShot(0, self.place)
+
+    def _qt_scrolls(self):
+        bs = self._qt_buttons()
+        return any(b.isVisible() for b in bs)
 
     def eventFilter(self, obj, ev):
-        if ev.type() in (QEvent.LayoutRequest, QEvent.Resize, QEvent.Move, QEvent.Show, QEvent.Paint):
+        if ev.type() in (QEvent.LayoutRequest, QEvent.Resize, QEvent.Move, QEvent.Show, QEvent.Hide, QEvent.Paint):
             QTimer.singleShot(0, self.place)
         return False
+
+    def _set_scrolling(self, on):
+        self.scrolling = on
+
+    def _fit_bar(self):
+        """the tab row leaves room for the + (and, when scrolling, for < and >)"""
+        bar, tw = self.bar, self.tw
+        if self.x0 is None or (not self.scrolling and bar.x() != self.x0):
+            self.x0 = bar.x()
+        plus = self.button.sizeHint().width() + 4
+        room = tw.width() - self.x0 - plus - (2 * self.ARROW if self.scrolling else 0)
+        room = max(80, room)
+        if bar.maximumWidth() != room:
+            bar.setMaximumWidth(room)
+        want = self.x0 + (self.ARROW if self.scrolling else 0)
+        if bar.x() != want:
+            bar.move(want, bar.y())
 
     def place(self):
         bar, b = self.bar, self.button
@@ -1025,20 +1085,46 @@ class _Follow(QObject):
             n = bar.count()
         except RuntimeError:
             return
-        b.setVisible(bar.isVisible())
-        x = bar.x() + (bar.tabRect(n - 1).right() + 1 if n else 0)
+        shown = bar.isVisible()
+        if self.tw is not None:
+            # on while the tabs do not fit; off again only once they fit even with the arrows' room taken
+            # (then they surely fit without it - no flicker between the two)
+            if not shown or n < 2:
+                self._set_scrolling(False)
+            elif self._qt_scrolls():
+                self._set_scrolling(True)
+            elif self.scrolling:
+                self._set_scrolling(False)
+        b.setVisible(shown)
+        if self.tw is not None and shown:
+            self._fit_bar()
         y = bar.y() + bar.height() - b.height()
+        if self.scrolling:
+            x = bar.x() + bar.width() + self.ARROW
+            bs = self._qt_buttons()
+            for arrow, ax, qb in ((self.left, bar.x() - self.ARROW, bs[0] if bs else None),
+                                  (self.right, bar.x() + bar.width(), bs[1] if len(bs) > 1 else None)):
+                arrow.setFixedWidth(self.ARROW)
+                arrow.move(ax, bar.y() + bar.height() - arrow.height())
+                arrow.setEnabled(qb.isEnabled() if qb is not None else True)
+                arrow.show()
+                arrow.raise_()
+        else:
+            x = bar.x() + (bar.tabRect(n - 1).right() + 1 if n else 0)
+            for arrow in (self.left, self.right):
+                if arrow is not None:
+                    arrow.hide()
         if b.pos().x() != x or b.pos().y() != y:
             b.move(x, y)
         b.raise_()
 
 
 def plus_after_tabs(tabwidget, callback, tip="New tab"):
-    """a QTabWidget: the Digonto + right after its last tab"""
+    """a QTabWidget: the Digonto + right after its last tab; arrows on both sides only when the tabs do not fit"""
     bar = tabwidget.tabBar()
     b = new_tab_button(callback, tip)
     b.setParent(bar.parentWidget())
-    f = _Follow(bar, b)
+    f = _Follow(bar, b, tabwidget)
     bar.installEventFilter(f)
     b._dg_follow = f
     QTimer.singleShot(0, f.place)
