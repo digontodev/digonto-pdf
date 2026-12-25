@@ -2388,7 +2388,7 @@ class MainWindow(QMainWindow):
             [("settings", "settings", "Settings and help", self.settings_menu)])
         for k in ("new", "print", "pen", "pages"):       # still used by the code, now in the menus only
             self.rail.buttons.setdefault(k, QPushButton())
-        self.rail.button(_t("pages")).setCheckable(True)
+        self.rail.button("pages").setCheckable(True)
 
         self.tools = panel.ToolsPanel()
         self.tools.toolOpened.connect(self.tool_opened)
@@ -2499,7 +2499,7 @@ class MainWindow(QMainWindow):
             a = m.addAction(ui.line_icon(t.symbol, 18, ui.ICON_INK), t.name + " …",
                             lambda k=key: self.tools.open_tool(k))
             a.setEnabled(d is not None or self.centre.currentIndex() == 2)
-        b = self.rail.button(_t("export"))
+        b = self.rail.button("export")
         m.exec(b.mapToGlobal(b.rect().topRight()))
 
     def settings_menu(self):
@@ -2515,7 +2515,7 @@ class MainWindow(QMainWindow):
         m.addSeparator()
         m.addAction(_t("Clear the recent files list"), self._clear_recent)
         m.addAction(_t("Clear recent tools and favourites"), self._clear_tools)
-        b = self.rail.button(_t("settings"))
+        b = self.rail.button("settings")
         m.exec(b.mapToGlobal(b.rect().topRight()))
 
     def _clear_recent(self):
@@ -2557,7 +2557,7 @@ class MainWindow(QMainWindow):
         if fr is not None:
             fr.set_subtitle(d.name if d else "")
         self.rail.set_enabled(["export"], d is not None or batch > 0)
-        self.rail.button(_t("pages")).setChecked(bool(d and d.pages_box.isVisible()))
+        self.rail.button("pages").setChecked(bool(d and d.pages_box.isVisible()))
         self.tools.set_context(d is not None, batch, len(d.selected_pages()) if d else 0)
         if d is not None and self.tools.current in UI_TOOL and d.tool != UI_TOOL[self.tools.current]:
             self.tool_opened(self.tools.current)
@@ -2577,7 +2577,7 @@ class MainWindow(QMainWindow):
     def toggle_pages(self):
         d = self._cur()
         if d:
-            self.rail.button(_t("pages")).setChecked(d.toggle_pages())
+            self.rail.button("pages").setChecked(d.toggle_pages())
 
     def _page_step(self, s):
         d = self._cur()
@@ -2590,7 +2590,7 @@ class MainWindow(QMainWindow):
         d = self._cur()
         if t.kind == "ui" and d is not None:
             d.set_tool(UI_TOOL[key], self.tools.ui_box)
-            self.rail.button(_t("pages")).setChecked(d.pages_box.isVisible())
+            self.rail.button("pages").setChecked(d.pages_box.isVisible())
         elif key == "info" and d is not None:
             self._info_fields(d)
         elif key == "unlock" and d is not None:
