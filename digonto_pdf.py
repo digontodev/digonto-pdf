@@ -2213,7 +2213,7 @@ class MainWindow(QMainWindow):
         self.tabs.setDocumentMode(True)
         self.tabs.tabBar().setDrawBase(False)        # after documentMode (it turns the base line on again)
         self.tabs.setStyleSheet("QTabWidget::pane{border:none;} QTabWidget::tab-bar{left:10px; border:none;} QTabBar{background:transparent; border:none;}"
-                                "QTabBar::tab{padding:1px 2px 1px 12px; margin:8px 4px 0 0; min-width:60px;}")
+                                "QTabBar::tab{padding:1px 2px 1px 12px; margin:8px 4px 0 0; min-width:120px;}")
         self._dgf = getattr(ui, "_dg_frame", None)  # the shared Digonto tabs: x in the corner, + after the last tab
         if self._dgf is not None:
             self._plus = self._dgf.plus_after_tabs(self.tabs, self.open_dialog, "Open a PDF in a new tab (Ctrl+O)")
