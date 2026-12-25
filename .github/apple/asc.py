@@ -101,6 +101,7 @@ if __name__ == "__main__" and sys.argv[1] == "listing":
                 for e in r.get("errors", []):
                     name = e.get("source", {}).get("pointer", "").split("/")[-1]
                     det = (e.get("detail") or "") + " " + (e.get("code") or "")
+                    print("     ", name, "|", det[:160])
                     if not name: continue
                     if "Expected a STRING" in det:
                         if attrs.get(name) != "NONE": attrs[name] = "NONE"; changed = True
