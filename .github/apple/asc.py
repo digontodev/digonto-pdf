@@ -94,12 +94,23 @@ if __name__ == "__main__" and sys.argv[1] == "listing":
         if age:
             attrs = {k: "NONE" for k in AGE_NONE}
             attrs.update({k: False for k in AGE_FALSE})
-            for _ in range(6):     # drop attributes this API version does not know
+            tried_none = set()
+            for _ in range(12):    # learn the attributes this API version wants: unknown ones out, missing ones in (No / None)
                 st, r = call("PATCH", f"/v1/ageRatingDeclarations/{age['id']}", {"data": {"type": "ageRatingDeclarations", "id": age["id"], "attributes": attrs}})
-                bad = [e.get("source", {}).get("pointer", "").split("/")[-1] for e in r.get("errors", [])]
-                bad = [b for b in bad if b in attrs]
-                if st < 300 or not bad: break
-                for b in bad: attrs.pop(b, None)
+                if st < 300: break
+                changed = False
+                for e in r.get("errors", []):
+                    name = e.get("source", {}).get("pointer", "").split("/")[-1]
+                    det = (e.get("detail") or "") + (e.get("code") or "")
+                    if not name: continue
+                    if "REQUIRED" in det or "must provide" in det:
+                        if name not in attrs: attrs[name] = False; changed = True
+                    elif name in attrs and attrs[name] is False and name not in tried_none:
+                        attrs[name] = "NONE"; tried_none.add(name); changed = True
+                    elif name in attrs:
+                        attrs.pop(name); changed = True
+                if not changed: break
+            print("   age attributes:", ", ".join(f"{k}={v}" for k, v in sorted(attrs.items())))
             show("age rating", st, r)
         ver = first(f"/v1/apps/{aid}/appStoreVersions?filter[platform]=IOS&filter[appStoreState]=PREPARE_FOR_SUBMISSION,DEVELOPER_REJECTED,REJECTED,METADATA_REJECTED")
         if not ver:
