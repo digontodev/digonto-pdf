@@ -47,9 +47,9 @@ class ReviewActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         if (Session.pages.isEmpty()) { finish(); return }
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF120C2C.toInt()) }
-        val bar = header("Check the pages", null) { finish() }
+        val bar = header(tr("Check the pages"), null) { finish() }
         title = (bar.getChildAt(1) as LinearLayout).getChildAt(0) as TextView
-        headerAction(bar, "Save PDF") { askSave() }
+        headerAction(bar, tr("Save PDF")) { askSave() }
         root.addView(bar)
 
         val stage = FrameLayout(this)
@@ -66,10 +66,10 @@ class ReviewActivity : AppCompatActivity() {
         }
         tools.addView(glassButton("‹") { go(-1) }); tools.addView(space())
         modeBtn = glassButton("") { nextMode() }; tools.addView(modeBtn); tools.addView(space())
-        tools.addView(glassButton("Turn ↻") { turn() }); tools.addView(space())
-        viewBtn = glassButton("See result") { toggleResult() }; tools.addView(viewBtn); tools.addView(space())
-        tools.addView(glassButton("Whole picture") { wholePicture() }); tools.addView(space())
-        tools.addView(glassButton("Delete") { deletePage() }); tools.addView(space())
+        tools.addView(glassButton(tr("Turn ↻")) { turn() }); tools.addView(space())
+        viewBtn = glassButton(tr("See result")) { toggleResult() }; tools.addView(viewBtn); tools.addView(space())
+        tools.addView(glassButton(tr("Whole picture")) { wholePicture() }); tools.addView(space())
+        tools.addView(glassButton(tr("Delete")) { deletePage() }); tools.addView(space())
         tools.addView(glassButton("›") { go(1) })
         val scroller = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(tools) }
         root.addView(scroller, LinearLayout.LayoutParams(MATCH, WRAP))
@@ -78,11 +78,11 @@ class ReviewActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(14), 0, dp(14), dp(18))
         }
-        bottom.addView(plainButton("+ More pages") {
+        bottom.addView(plainButton(tr("+ More pages")) {
             startActivity(Intent(this, ScanActivity::class.java))
         }.lp(0, WRAP, 1f))
         bottom.addView(View(this).lp(dp(10), 1))
-        bottom.addView(mainButton("Save PDF") { askSave() }.lp(0, WRAP, 1f))
+        bottom.addView(mainButton(tr("Save PDF")) { askSave() }.lp(0, WRAP, 1f))
         root.addView(bottom)
         setContentView(root)
     }
@@ -140,7 +140,7 @@ class ReviewActivity : AppCompatActivity() {
     private fun turn() {
         page().turns = (page().turns + 1) % 4
         if (!showResult) toggleResult() else renderResult()
-        Toast.makeText(this, "Turned - the result shows how the page will look", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, tr("Turned - the result shows how the page will look"), Toast.LENGTH_SHORT).show()
     }
 
     private fun toggleResult() {
@@ -160,36 +160,36 @@ class ReviewActivity : AppCompatActivity() {
     private fun deletePage() {
         AlertDialog.Builder(this)
             .setMessage("Delete page ${index + 1}?")
-            .setPositiveButton("Delete") { _, _ ->
+            .setPositiveButton(tr("Delete")) { _, _ ->
                 val p = Session.pages.removeAt(index)
                 p.file.delete()
                 if (Session.pages.isEmpty()) finish() else { index = index.coerceAtMost(Session.pages.size - 1); show() }
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(tr("Cancel"), null)
             .show()
     }
 
     private fun askSave() {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(8), dp(22), 0) }
         val name = EditText(this).apply { setText(Files.stampName()); setSelectAllOnFocus(true); isSingleLine = true }
-        val letter = CheckBox(this).apply { text = "US Letter pages (instead of A4)"; isChecked = Files.letter(this@ReviewActivity) }
+        val letter = CheckBox(this).apply { text = tr("US Letter pages (instead of A4)"); isChecked = Files.letter(this@ReviewActivity) }
         box.addView(name); box.addView(letter)
         AlertDialog.Builder(this)
-            .setTitle("Save as PDF")
-            .setMessage("It goes to Documents › Digonto PDF.")
+            .setTitle(tr("Save as PDF"))
+            .setMessage(tr("It goes to Documents › Digonto PDF."))
             .setView(box)
-            .setPositiveButton("Save") { _, _ ->
+            .setPositiveButton(tr("Save")) { _, _ ->
                 Files.setLetter(this, letter.isChecked)
                 save(Files.safeName(name.text.toString()), letter.isChecked)
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(tr("Cancel"), null)
             .show()
     }
 
     private fun save(name: String, letter: Boolean) {
         val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = Session.pages.size }
         val wait = AlertDialog.Builder(this)
-            .setTitle("Making the PDF…")
+            .setTitle(tr("Making the PDF…"))
             .setView(FrameLayout(this).apply { setPadding(dp(22), dp(10), dp(22), 0); addView(bar) })
             .setCancelable(false)
             .show()
@@ -214,7 +214,7 @@ class ReviewActivity : AppCompatActivity() {
             }
             wait.dismiss()
             if (uri == null) {
-                Toast.makeText(this@ReviewActivity, "The PDF could not be saved.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@ReviewActivity, tr("The PDF could not be saved."), Toast.LENGTH_LONG).show()
                 return@launch
             }
             Files.remember(this@ReviewActivity, uri, name)

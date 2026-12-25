@@ -39,29 +39,29 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Dg.PAPER) }
-        root.addView(header("Digonto PDF", "Scan, open and share PDFs - offline", null))
+        root.addView(header(tr("Digonto PDF"), "Scan, open and share PDFs - offline", null))
         val scroll = ScrollView(this)
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(18), dp(18), dp(24))
         }
-        col.addView(mainButton("Scan with the camera") { startScan() }.lp(MATCH, WRAP))
+        col.addView(mainButton(tr("Scan with the camera")) { startScan() }.lp(MATCH, WRAP))
         col.addView(TextView(this).apply {
-            text = "Pages are found and straightened by themselves. Clean-up makes the paper white and keeps " +
+            text = tr("Pages are found and straightened by themselves. Clean-up makes the paper white and keeps ") +
                    "logos, stamps and photos in their real colours."
             textSize = 13f
             setTextColor(Dg.SOFT)
             setPadding(dp(4), dp(8), dp(4), dp(16))
         })
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row.addView(plainButton("Pictures to PDF") { pickPictures.launch("image/*") }.lp(0, WRAP, 1f))
+        row.addView(plainButton(tr("Pictures to PDF")) { pickPictures.launch("image/*") }.lp(0, WRAP, 1f))
         row.addView(android.view.View(this).lp(dp(10), 1))
-        row.addView(plainButton("Open a PDF") { openPdf.launch(arrayOf("application/pdf")) }.lp(0, WRAP, 1f))
+        row.addView(plainButton(tr("Open a PDF")) { openPdf.launch(arrayOf("application/pdf")) }.lp(0, WRAP, 1f))
         col.addView(row)
-        col.addView(plainButton("PDF tools - split, merge, sign, compress …") { pickForTools.launch(arrayOf("application/pdf")) }
+        col.addView(plainButton(tr("PDF tools - split, merge, sign, compress …")) { pickForTools.launch(arrayOf("application/pdf")) }
             .lp(MATCH, WRAP).apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(10) })
         col.addView(TextView(this).apply {
-            text = "Recent"
+            text = tr("Recent")
             textSize = 15f
             setTextColor(Dg.INK)
             setTypeface(typeface, android.graphics.Typeface.BOLD)
@@ -70,7 +70,7 @@ class MainActivity : AppCompatActivity() {
         recentBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         col.addView(recentBox)
         col.addView(TextView(this).apply {
-            text = "Saved scans are in Documents › Digonto PDF.\nDigonto PDF works without internet. " +
+            text = tr("Saved scans are in Documents › Digonto PDF.\nDigonto PDF works without internet. ") +
                    "Version ${packageManager.getPackageInfo(packageName, 0).versionName} · digonto.dev"
             textSize = 12f
             gravity = Gravity.CENTER
@@ -80,7 +80,7 @@ class MainActivity : AppCompatActivity() {
         scroll.addView(col)
         root.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
         setContentView(root)
-        if (savedInstanceState == null) Splash.show(this, "Digonto PDF")
+        if (savedInstanceState == null) Splash.show(this, tr("Digonto PDF"))
         handleIntent(intent)
     }
 
@@ -142,7 +142,7 @@ class MainActivity : AppCompatActivity() {
         val list = Files.recent(this)
         if (list.isEmpty()) {
             recentBox.addView(TextView(this).apply {
-                text = "Your scans and opened PDFs show up here."
+                text = tr("Your scans and opened PDFs show up here.")
                 textSize = 14f
                 setTextColor(Dg.SOFT)
                 setPadding(dp(4), dp(4), 0, 0)
@@ -166,9 +166,9 @@ class MainActivity : AppCompatActivity() {
                 setOnLongClickListener {
                     AlertDialog.Builder(this@MainActivity)
                         .setTitle(name)
-                        .setMessage("Remove it from this list? The file itself stays.")
-                        .setPositiveButton("Remove") { _, _ -> Files.forget(this@MainActivity, u); fillRecent() }
-                        .setNegativeButton("Cancel", null)
+                        .setMessage(tr("Remove it from this list? The file itself stays."))
+                        .setPositiveButton(tr("Remove")) { _, _ -> Files.forget(this@MainActivity, u); fillRecent() }
+                        .setNegativeButton(tr("Cancel"), null)
                         .show()
                     true
                 }

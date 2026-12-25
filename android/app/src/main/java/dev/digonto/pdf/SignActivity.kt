@@ -48,9 +48,9 @@ class SignActivity : AppCompatActivity() {
         plain = src
 
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF120C2C.toInt()) }
-        val bar = header("Sign", name) { finish() }
+        val bar = header(tr("Sign"), name) { finish() }
         title = (bar.getChildAt(1) as LinearLayout).getChildAt(0) as TextView
-        headerAction(bar, "Save") { save() }
+        headerAction(bar, tr("Save")) { save() }
         root.addView(bar)
         stage = PlaceView(this)
         root.addView(stage, LinearLayout.LayoutParams(MATCH, 0, 1f))
@@ -62,12 +62,12 @@ class SignActivity : AppCompatActivity() {
                 override fun onStopTrackingTouch(s: SeekBar) {}
             })
         }
-        root.addView(TextView(this).apply { text = "Tap where the signature goes · size:"; textSize = 13f; setTextColor(0xFFE9D5EE.toInt()); setPadding(dp(16), dp(8), 0, 0) })
+        root.addView(TextView(this).apply { text = tr("Tap where the signature goes · size:"); textSize = 13f; setTextColor(0xFFE9D5EE.toInt()); setPadding(dp(16), dp(8), 0, 0) })
         root.addView(size, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(dp(10), 0, dp(10), 0) })
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(8), dp(8), dp(8), dp(16)) }
-        row.addView(glassButton("‹ Page") { go(-1) }.lp(0, WRAP, 1f, dp(4)))
-        row.addView(glassButton("New signature") { draw() }.lp(0, WRAP, 1.4f, dp(4)))
-        row.addView(glassButton("Page ›") { go(1) }.lp(0, WRAP, 1f, dp(4)))
+        row.addView(glassButton(tr("‹ Page")) { go(-1) }.lp(0, WRAP, 1f, dp(4)))
+        row.addView(glassButton(tr("New signature")) { draw() }.lp(0, WRAP, 1.4f, dp(4)))
+        row.addView(glassButton(tr("Page ›")) { go(1) }.lp(0, WRAP, 1f, dp(4)))
         root.addView(row)
         setContentView(root)
 
@@ -81,7 +81,7 @@ class SignActivity : AppCompatActivity() {
                     count = tools.pageCount(); true
                 } catch (e: Exception) { false }
             }
-            if (!ok) { Toast.makeText(this@SignActivity, "This PDF can't be opened (password?).", Toast.LENGTH_LONG).show(); finish(); return@launch }
+            if (!ok) { Toast.makeText(this@SignActivity, tr("This PDF can't be opened (password?)."), Toast.LENGTH_LONG).show(); finish(); return@launch }
             if (sigFile.exists()) stage.sig = BitmapFactory.decodeFile(sigFile.path)
             show()
             if (stage.sig == null) draw()
@@ -115,14 +115,14 @@ class SignActivity : AppCompatActivity() {
     private fun draw() {
         val pad = PadView(this)
         val box = FrameLayout(this).apply { setPadding(dp(16), dp(8), dp(16), 0); addView(pad, FrameLayout.LayoutParams(MATCH, dp(200))) }
-        AlertDialog.Builder(this).setTitle("Draw your signature").setView(box)
-            .setPositiveButton("Use it") { _, _ ->
+        AlertDialog.Builder(this).setTitle(tr("Draw your signature")).setView(box)
+            .setPositiveButton(tr("Use it")) { _, _ ->
                 val b = pad.result() ?: return@setPositiveButton
                 sigFile.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 stage.sig = b
             }
-            .setNeutralButton("Clear", null)
-            .setNegativeButton("Cancel", null)
+            .setNeutralButton(tr("Clear"), null)
+            .setNegativeButton(tr("Cancel"), null)
             .create().apply {
                 setOnShowListener { getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { pad.clear() } }
             }.show()
@@ -130,7 +130,7 @@ class SignActivity : AppCompatActivity() {
 
     private fun save() {
         val s = stage.sig ?: run { draw(); return }
-        val spot = stage.spot ?: run { Toast.makeText(this, "Tap on the page where the signature goes.", Toast.LENGTH_SHORT).show(); return }
+        val spot = stage.spot ?: run { Toast.makeText(this, tr("Tap on the page where the signature goes."), Toast.LENGTH_SHORT).show(); return }
         lifecycleScope.launch {
             try {
                 val r = withContext(Dispatchers.IO) { tools.sign(page, s, spot.x, spot.y, stage.size) }

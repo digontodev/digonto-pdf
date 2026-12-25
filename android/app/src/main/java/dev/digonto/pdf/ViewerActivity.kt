@@ -64,18 +64,18 @@ class ViewerActivity : AppCompatActivity() {
             fd = contentResolver.openFileDescriptor(uri, "r")
             renderer = PdfRenderer(fd!!)
         } catch (e: Exception) {
-            Toast.makeText(this, "This PDF can't be opened (it may be locked with a password or damaged).", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, tr("This PDF can't be opened (it may be locked with a password or damaged)."), Toast.LENGTH_LONG).show()
             finish(); return
         }
         Files.remember(this, uri, name)
         val count = renderer!!.pageCount
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFFE9E3F1.toInt()) }
         val bar = header(name, if (count == 1) "1 page" else "$count pages") { finish() }
-        headerAction(bar, "Tools") {
+        headerAction(bar, tr("Tools")) {
             startActivity(Intent(this, ToolsActivity::class.java).setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
         }
-        headerAction(bar, "Share") { share() }
-        headerAction(bar, "Save copy") { saveCopy.launch(name) }
+        headerAction(bar, tr("Share")) { share() }
+        headerAction(bar, tr("Save copy")) { saveCopy.launch(name) }
         root.addView(bar)
         val list = RecyclerView(this).apply {
             layoutManager = LinearLayoutManager(this@ViewerActivity)
@@ -118,7 +118,7 @@ class ViewerActivity : AppCompatActivity() {
                     contentResolver.openInputStream(uri)?.use { i -> f.outputStream().use { i.copyTo(it) } }
                     FileProvider.getUriForFile(this@ViewerActivity, "dev.digonto.pdf.files", f)
                 } catch (e: Exception) { null }
-            } ?: run { Toast.makeText(this@ViewerActivity, "Could not share it.", Toast.LENGTH_SHORT).show(); return@launch }
+            } ?: run { Toast.makeText(this@ViewerActivity, tr("Could not share it."), Toast.LENGTH_SHORT).show(); return@launch }
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = "application/pdf"
                 putExtra(Intent.EXTRA_STREAM, shareUri)
@@ -133,7 +133,7 @@ class ViewerActivity : AppCompatActivity() {
         val view = ZoomView(this)
         val box = FrameLayout(this).apply { setBackgroundColor(0xEE120C2C.toInt()) }
         box.addView(view, FrameLayout.LayoutParams(MATCH, MATCH))
-        val close = glassButton("✕ Close") { }
+        val close = glassButton(tr("✕ Close")) { }
         box.addView(close, FrameLayout.LayoutParams(WRAP, WRAP).apply { setMargins(dp(14), dp(14), 0, 0) })
         val dlg = android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
         dlg.setContentView(box)

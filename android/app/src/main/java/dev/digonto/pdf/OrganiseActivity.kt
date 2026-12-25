@@ -43,8 +43,8 @@ class OrganiseActivity : AppCompatActivity() {
         tools = PdfTools(this, src, name, intent.getStringExtra("password"))
 
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFFE9E3F1.toInt()) }
-        val bar = header("Organise pages", name) { finish() }
-        headerAction(bar, "Save") { save() }
+        val bar = header(tr("Organise pages"), name) { finish() }
+        headerAction(bar, tr("Save")) { save() }
         root.addView(bar)
         info = TextView(this).apply { textSize = 13f; setTextColor(Dg.SOFT); setPadding(dp(16), dp(10), dp(16), dp(4)) }
         root.addView(info)
@@ -55,15 +55,15 @@ class OrganiseActivity : AppCompatActivity() {
         }
         root.addView(grid, LinearLayout.LayoutParams(MATCH, 0, 1f))
         val tools2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(10), dp(8), dp(10), dp(16)); setBackgroundColor(Dg.PAPER) }
-        tools2.addView(plainButton("Turn ↻") { turnPicked() }.lp(0, WRAP, 1f, dp(3)))
-        tools2.addView(plainButton("Delete") { deletePicked() }.lp(0, WRAP, 1f, dp(3)))
-        tools2.addView(plainButton("Reverse") { items.reverse(); refresh() }.lp(0, WRAP, 1f, dp(3)))
+        tools2.addView(plainButton(tr("Turn ↻")) { turnPicked() }.lp(0, WRAP, 1f, dp(3)))
+        tools2.addView(plainButton(tr("Delete")) { deletePicked() }.lp(0, WRAP, 1f, dp(3)))
+        tools2.addView(plainButton(tr("Reverse")) { items.reverse(); refresh() }.lp(0, WRAP, 1f, dp(3)))
         root.addView(tools2)
         setContentView(root)
 
         lifecycleScope.launch {
             val ok = withContext(Dispatchers.IO) { render(src) }
-            if (!ok) { Toast.makeText(this@OrganiseActivity, "This PDF can't be shown (password?).", Toast.LENGTH_LONG).show(); finish(); return@launch }
+            if (!ok) { Toast.makeText(this@OrganiseActivity, tr("This PDF can't be shown (password?)."), Toast.LENGTH_LONG).show(); finish(); return@launch }
             grid.adapter = Adapter()
             ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(
                 ItemTouchHelper.UP or ItemTouchHelper.DOWN or ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT, 0) {
@@ -116,8 +116,8 @@ class OrganiseActivity : AppCompatActivity() {
 
     private fun deletePicked() {
         val sel = items.filter { it.picked }
-        if (sel.isEmpty()) { Toast.makeText(this, "Tap the pages to delete first.", Toast.LENGTH_SHORT).show(); return }
-        if (sel.size == items.size) { Toast.makeText(this, "At least one page must stay.", Toast.LENGTH_SHORT).show(); return }
+        if (sel.isEmpty()) { Toast.makeText(this, tr("Tap the pages to delete first."), Toast.LENGTH_SHORT).show(); return }
+        if (sel.size == items.size) { Toast.makeText(this, tr("At least one page must stay."), Toast.LENGTH_SHORT).show(); return }
         items.removeAll(sel.toSet())
         refresh()
     }
