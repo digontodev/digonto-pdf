@@ -44,7 +44,7 @@ jobs:
       - name: Build for the simulator
         run: |
           cd app/ios; NAME=$(grep -m1 '^name:' project.yml | awk '{print $2}')
-          b() { xcodebuild -project "$NAME.xcodeproj" -scheme "$NAME" -sdk iphonesimulator -configuration Debug -derivedDataPath dd \
+          b() { xcodebuild -project "$NAME.xcodeproj" -scheme "$NAME" -configuration Debug -derivedDataPath dd \
             -destination "generic/platform=iOS Simulator" -skipPackagePluginValidation -skipMacroValidation CODE_SIGNING_ALLOWED=NO build > xb.log 2>&1; }
           # a package build plugin (SwiftTerm in SSH) builds its helper tool in the first pass: try once more
           b || b || { grep -E "error:" xb.log | head -30; exit 1; }
