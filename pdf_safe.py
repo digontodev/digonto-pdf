@@ -164,7 +164,7 @@ def _picture_page(out, src, dpi):
     searched, selected and copied - like a scanned page with OCR"""
     pg = out.new_page(width=src.rect.width, height=src.rect.height)
     pix = src.get_pixmap(dpi=dpi, alpha=False)
-    pg.insert_image(pg.rect, stream=pix.tobytes("jpeg", jpg_quality=92))
+    pg.insert_image(pg.rect, stream=_jpeg(pix, 92))
     try:
         kw = font_kw("helv")
         for b in src.get_text("dict")["blocks"]:
@@ -240,7 +240,7 @@ def shrink_images(doc, max_dpi=215, target=200):
                 small = fitz.Pixmap(pix, max(1, int(w * k)), max(1, int(h * k)), None)
                 # the same picture object gets the smaller JPEG (page.replace_image left the old size behind as
                 # a second, unused picture, so the file did not get smaller)
-                doc.update_stream(xref, small.tobytes("jpeg", jpg_quality=90), compress=False)
+                doc.update_stream(xref, _jpeg(small, 90), compress=False)
                 for key, val in (("Filter", "/DCTDecode"), ("Width", str(small.width)), ("Height", str(small.height)),
                                  ("BitsPerComponent", "8"), ("ColorSpace", "/DeviceGray" if small.n == 1 else "/DeviceRGB"),
                                  ("DecodeParms", "null"), ("Decode", "null"), ("Length", str(len(doc.xref_stream_raw(xref))))):
@@ -249,6 +249,88 @@ def shrink_images(doc, max_dpi=215, target=200):
                 done.add(xref)
             except Exception:
                 continue
+
+
+# ---------------------------------------------------------------- output that strict upload portals accept
+# MuPDF 1.27 changed three things in the files it writes, and the Bundesagentur upload refused those files
+# ("Dokument hinzufügen fehlgeschlagen", 25 Dec 2026): JPEGs are progressive, the catalog gets an /Info entry
+# of its own, and the first /ID string is UTF-8 garbage. Acrobat writes none of that.
+def _jpeg(pix, quality=90):
+    """a plain (baseline) JPEG of a pixmap, like Acrobat and scanners write - never progressive (Qt's JPEG writer)"""
+    try:
+        from PySide6.QtCore import QBuffer, QByteArray, QIODevice
+        from PySide6.QtGui import QImage, QImageWriter
+        if pix.n not in (1, 3) or pix.alpha:
+            pix = fitz.Pixmap(fitz.csRGB, pix)
+            if pix.alpha:
+                pix = fitz.Pixmap(pix, 0)
+        fmt = QImage.Format_Grayscale8 if pix.n == 1 else QImage.Format_RGB888
+        samples = bytes(pix.samples)
+        img = QImage(samples, pix.width, pix.height, pix.stride, fmt)
+        ba = QByteArray()
+        buf = QBuffer(ba)
+        buf.open(QIODevice.WriteOnly)
+        w = QImageWriter(buf, b"jpeg")
+        w.setQuality(quality)
+        w.setProgressiveScanWrite(False)
+        w.setOptimizedWrite(False)
+        if not w.write(img):
+            raise RuntimeError(w.errorString())
+        buf.close()
+        data = bytes(ba)
+        if data[:2] == b"\xff\xd8":
+            return data
+    except Exception:
+        pass
+    return pix.tobytes("jpeg", jpg_quality=quality)
+
+
+def _plain_images(doc):
+    """page pictures: DeviceRGB / DeviceGray instead of the ICC profile MuPDF adds to every JPEG"""
+    for x in range(1, doc.xref_length()):
+        try:
+            if doc.xref_get_key(x, "Subtype")[1] != "/Image" or doc.xref_get_key(x, "Filter")[1] != "/DCTDecode":
+                continue
+            cs = doc.xref_get_key(x, "ColorSpace")
+            if cs[0] == "array" and "ICCBased" in cs[1] or cs[0] == "xref":
+                obj = doc.xref_object(int(cs[1].split()[0]), compressed=True) if cs[0] == "xref" else cs[1]
+                if "ICCBased" in obj:
+                    n = 1
+                    try:
+                        ref = obj.split("ICCBased")[1].split()[0]
+                        n = int(doc.xref_get_key(int(ref), "N")[1])
+                    except Exception:
+                        n = 3
+                    doc.xref_set_key(x, "ColorSpace", "/DeviceGray" if n == 1 else "/DeviceRGB")
+        except Exception:
+            continue
+
+
+def _clean_catalog(doc):
+    import re as _re
+    cat = doc.pdf_catalog()
+    obj = doc.xref_object(cat, compressed=True)
+    new = _re.sub(r"/Info\s*(<<[^<>]*>>|null)", "", obj)
+    if new != obj:
+        doc.update_object(cat, new)
+
+
+def tidy_bytes(res):
+    """last step for every PDF we write: a proper /ID (same length, so nothing else moves)"""
+    import re as _re
+    m = _re.search(rb"/ID\s*\[\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*\]", res[-600:])
+    if m and len(m.group(1)) == len(m.group(2)):
+        start = len(res) - 600 if len(res) > 600 else 0
+        a, b = m.span(1)
+        res = res[:start + a] + m.group(2) + res[start + b:]
+    return res
+
+
+def write(doc, **kw):
+    """doc.tobytes the way strict portals want it"""
+    _plain_images(doc)
+    _clean_catalog(doc)
+    return tidy_bytes(doc.tobytes(**kw))
 
 
 def upload_copy(data, as_picture=False, dpi=200, password=None, keep_nav=False):
@@ -304,7 +386,7 @@ def upload_copy(data, as_picture=False, dpi=200, password=None, keep_nav=False):
     meta = {k: v for k, v in (doc.metadata or {}).items() if k in ("title", "author", "subject", "keywords")}
     meta.update(producer="Digonto PDF", creator="Digonto PDF")
     out.set_metadata(meta)
-    res = out.tobytes(garbage=4, deflate=True, clean=True, use_objstms=0)
+    res = write(out, garbage=4, deflate=True, clean=True, use_objstms=0)
     if res.startswith(b"%PDF-1.7"):                  # nothing newer than PDF 1.4 is used: say so
         res = b"%PDF-1.4" + res[8:]
     return res, pictures
@@ -348,7 +430,7 @@ def normal_save(data, max_dpi=215, target=200, subset=True):
         doc.set_xml_metadata(_xmp(meta))
     except Exception:
         pass
-    return doc.tobytes(garbage=3, deflate=True, clean=False, use_objstms=0)
+    return write(doc, garbage=3, deflate=True, clean=False, use_objstms=0)
 
 
 # ---------------------------------------------------------------- editing with the document's own font
