@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
-      - run: pip install -q argostranslate
+      - run: pip install -q "torch==2.5.1" --index-url https://download.pytorch.org/whl/cpu && pip install -q argostranslate
       - run: mkdir -p out && python3 .github/i18n/translate.py "${{ inputs.langs }}"
         env:
           TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD: "1"   # the sentence splitter model is an older torch file
