@@ -32,6 +32,11 @@ import digonto_ui as ui
 import pdf_ops as ops
 import pdf_panel as panel
 import pdf_safe
+try:
+    from digonto_i18n import tr as _t
+except ImportError:  # pragma: no cover
+    def _t(s):
+        return s
 from PySide6.QtCore import (QByteArray, QBuffer, QIODevice, QItemSelectionModel, QPointF, QRect, QTimer, QUrl,
                             QRectF, QSettings, QSize, QStandardPaths, Qt,
                             QThread, Signal)
@@ -45,7 +50,7 @@ from PySide6.QtWidgets import (
     QLineEdit, QListView, QProgressBar, QListWidget, QListWidgetItem, QMainWindow,
     QMessageBox, QPlainTextEdit, QPushButton, QRadioButton, QSlider,
     QSpinBox, QSplitter, QStackedWidget, QMenu, QStyle, QStyledItemDelegate, QTableWidget,
-    QTableWidgetItem, QTabBar, QTabWidget, QToolButton, QVBoxLayout, QWidget)
+    QTableWidgetItem, QTabBar, QTabWidget, QToolButton, QVBoxLayout, QWidget, QDoubleSpinBox)
 
 APP_NAME = "Digonto PDF"
 APP_VERSION = "4.5.2"
@@ -566,9 +571,14 @@ class PageView(QGraphicsView):
     rectSelected = Signal(QRectF)
     hovered = Signal(QPointF)
     flip = Signal(int)          # wheel at the end of a page: +1 next page, -1 previous page
+    dragMoved = Signal(QPointF, QPointF)    # from, now - moving a text that can be moved
+    dragDone = Signal(QPointF, QPointF)     # from, to
 
     def __init__(self):
         super().__init__()
+        self.can_drag = None      # callable(point) -> True when the press is on something that can be moved
+        self._drag_from = None
+        self._dragging = False
         self.setScene(QGraphicsScene(self))
         self.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
         self.setBackgroundBrush(QColor("#7B7390"))
@@ -633,6 +643,9 @@ class PageView(QGraphicsView):
         if self.mode and e.button() == Qt.LeftButton:
             p = self.mapToScene(e.position().toPoint())
             if self.mode == "click":
+                if self.can_drag is not None and self.can_drag(p):
+                    self._drag_from, self._dragging = p, False      # a click or a drag: decided on release
+                    return
                 self.clicked.emit(p)
                 return
             if self.mode == "rect":
@@ -652,6 +665,13 @@ class PageView(QGraphicsView):
 
     def mouseMoveEvent(self, e):
         p = self.mapToScene(e.position().toPoint())
+        if self._drag_from is not None:
+            if not self._dragging and (p - self._drag_from).manhattanLength() * self.zoom > 4:
+                self._dragging = True
+                self.viewport().setCursor(Qt.ClosedHandCursor)
+            if self._dragging:
+                self.dragMoved.emit(self._drag_from, p)
+            return
         if self._band is not None:
             self._band.setRect(QRectF(self._start, p).normalized())
             return
@@ -659,6 +679,15 @@ class PageView(QGraphicsView):
         super().mouseMoveEvent(e)
 
     def mouseReleaseEvent(self, e):
+        if self._drag_from is not None:
+            start, was = self._drag_from, self._dragging
+            self._drag_from, self._dragging = None, False
+            self.viewport().unsetCursor()
+            if was:
+                self.dragDone.emit(start, self.mapToScene(e.position().toPoint()))
+            else:
+                self.clicked.emit(start)
+            return
         if self._band is not None:
             r = self._band.rect()
             self.scene().removeItem(self._band)
@@ -890,9 +919,12 @@ class TextDialog(QDialog):
         self.text = QPlainTextEdit(text)
         self.text.setMinimumSize(420, 90)
         form.addRow("Text:", self.text)
-        self.size_box = QSpinBox()
-        self.size_box.setRange(4, 200)
-        self.size_box.setValue(max(4, int(round(size))))
+        self.size_box = QDoubleSpinBox()          # the exact size of the text (8.6 stays 8.6, not 9)
+        self.size_box.setRange(2, 300)
+        self.size_box.setDecimals(1)
+        self.size_box.setSingleStep(0.5)
+        self.size_box.setValue(max(2.0, float(size)))
+        self._start_size = float(size)
         form.addRow("Font size:", self.size_box)
         self.font_box = QComboBox()
         for f in FONTS:
@@ -927,7 +959,10 @@ class TextDialog(QDialog):
 
     def values(self):
         f = FONTS[self.font_box.currentIndex()]
-        return dict(text=self.text.toPlainText(), size=float(self.size_box.value()),
+        size = float(self.size_box.value())
+        if abs(size - round(self._start_size, 1)) < 0.05:
+            size = self._start_size                 # not touched: exactly the original size
+        return dict(text=self.text.toPlainText(), size=size,
                     fontname=f[2] if self.bold.isChecked() else f[1],
                     same_font=(self.font_box.currentIndex(), self.bold.isChecked()) == self._start_font,
                     color=(self.color.redF(), self.color.greenF(), self.color.blueF()))
@@ -1184,6 +1219,9 @@ class DocTab(QWidget):
         self.view.zoom_request = self.zoom_by
         self.view.flip.connect(self._flip)
         self.view.clicked.connect(self.on_click)
+        self.view.can_drag = self._placed_at
+        self.view.dragMoved.connect(self._drag_moved)
+        self.view.dragDone.connect(self._drag_done)
         self.view.doubleClicked.connect(self.on_double_click)
         self.view.rectSelected.connect(self.on_rect)
         self.view.hovered.connect(self.on_hover)
@@ -1286,6 +1324,7 @@ class DocTab(QWidget):
         if not self.undo_stack:
             return
         self.redo_stack.append(self.doc.tobytes())
+        self.placed = {}
         data = self.undo_stack.pop()
         self.doc = fitz.open(stream=data, filetype="pdf")
         self.set_modified(True)
@@ -1295,6 +1334,7 @@ class DocTab(QWidget):
         if not self.redo_stack:
             return
         self.undo_stack.append(self.doc.tobytes())
+        self.placed = {}
         self.doc = fitz.open(stream=self.redo_stack.pop(), filetype="pdf")
         self.set_modified(True)
         self.rebuild(keep=True)
@@ -2016,8 +2056,13 @@ class DocTab(QWidget):
             return
         self._last_size = v["size"]
         self.push_undo()
-        insert_text_upright(page, QPointF(p.x(), p.y() + v["size"] * 0.8), v)
+        pt = fitz.Point(p.x(), p.y() + v["size"] * 0.8) * page.derotation_matrix
+        args = dict(text=v["text"], fontsize=v["size"], color=v["color"], rotate=page.rotation)
+        fontname = v["fontname"]
+        page.insert_text(pt, **args, **pdf_safe.font_kw(fontname, page))
         self._edited()                  # the new text is now a line that can be double-clicked
+        self._remember_placed(pt, args, lambda pg, f=fontname: pdf_safe.font_kw(f, pg))
+        self.hint.setText(_t("Drag the new text to move it. Double-click it to change it."))
 
     def _edit_line(self, hit):
         page = self.page()
@@ -2047,9 +2092,104 @@ class DocTab(QWidget):
         redact_text(page, r, fill=(1, 1, 1) if picture else False)
         if v["text"].strip():
             angle = int(round(math.degrees(math.atan2(-dy, dx)) / 90.0)) * 90 % 360
-            page.insert_text(fitz.Point(s0["origin"]), v["text"], fontsize=v["size"],
-                             **(fkw or pdf_safe.font_kw(v["fontname"], page)), color=v["color"], rotate=angle)
+            pt = fitz.Point(s0["origin"])
+            args = dict(text=v["text"], fontsize=v["size"], color=v["color"], rotate=angle)
+            page.insert_text(pt, **args, **(fkw or pdf_safe.font_kw(v["fontname"], page)))
+            if fkw is not None:
+                again = lambda pg, f=s0["font"], fl=s0["flags"], t=v["text"]: (
+                    pdf_safe.matching_font(self.doc, pg, f, fl, t) or pdf_safe.font_kw("helv", pg))
+            else:
+                again = lambda pg, f=v["fontname"]: pdf_safe.font_kw(f, pg)
+            self._edited()
+            self._remember_placed(pt, args, again)
+            if v.get("same_font") and not picture:
+                self._missing_font_note(s0["font"], fkw)
+            return
         self._edited()
+
+    def _missing_font_note(self, fontname, fkw):
+        """the text's own font is not in the file (not all letters) and not on this computer: say so, once per font"""
+        name = fkw.get("fontname", "") if fkw else ""
+        if name.startswith("DgOrig") or name.startswith("DgSys"):
+            return                               # the exact font was used
+        if fkw and pdf_safe.same_metrics(fontname):
+            return                               # a stand-in with exactly the same letter widths: looks the same
+        base = fontname.split("+", 1)[-1]
+        seen = self.__dict__.setdefault("_font_warned", set())
+        if base in seen:
+            return
+        seen.add(base)
+        if fkw:
+            f = fkw.get("fontfile", "")
+            used = os.path.splitext(os.path.basename(f))[0].replace("-", " ") if f else "a similar font"
+        else:
+            used = "Helvetica"
+        QMessageBox.information(self, APP_NAME,
+            _t("Font missing") + f": {base}\n\n"
+            + _t("This font is not fully inside the PDF and is not installed on this computer, so the new text uses")
+            + f" {used}. " + _t("Install the font and edit the text again for an exact match."))
+
+    # ---- moving text that was added or changed (drag it)
+    def _remember_placed(self, pt, args, font_again):
+        """find the line just written at pt and remember how to write it again somewhere else"""
+        page = self.page()
+        best = None
+        for disp, unrot, ln in self.lines:
+            o = fitz.Point(ln["spans"][0]["origin"])
+            if abs(o.x - pt.x) < 1.5 and abs(o.y - pt.y) < 1.5:
+                best = unrot
+                break
+        if best is None:
+            return
+        self.__dict__.setdefault("placed", {}).setdefault(self.cur, []).append(
+            dict(rect=fitz.Rect(best), pt=fitz.Point(pt), args=args, font=font_again))
+
+    def _placed_at(self, p):
+        if self.tool != "edit" or self.edit_mode not in ("add", "edit"):
+            return False
+        q = fitz.Point(p.x(), p.y()) * self.page().derotation_matrix
+        for it in reversed(getattr(self, "placed", {}).get(self.cur, [])):
+            if (fitz.Rect(it["rect"]) + (-2, -2, 2, 2)).contains(q):
+                self._drag_item = it
+                return True
+        return False
+
+    def _drag_moved(self, a, b):
+        it = getattr(self, "_drag_item", None)
+        if it is None:
+            return
+        disp = it["rect"] * self.page().rotation_matrix
+        r = QRectF(disp.x0, disp.y0, disp.width, disp.height).translated(b - a)
+        if getattr(self, "_ghost", None) is None or self._ghost.scene() is None:
+            self._ghost = QGraphicsRectItem()
+            self._ghost.setPen(QPen(QColor("#C2395C"), 0, Qt.DashLine))
+            self._ghost.setBrush(QColor(194, 57, 92, 50))
+            self._ghost.setZValue(5)
+            self.view.scene().addItem(self._ghost)
+        self._ghost.setRect(r)
+
+    def _drag_done(self, a, b):
+        g = getattr(self, "_ghost", None)
+        if g is not None and g.scene():
+            g.scene().removeItem(g)
+        self._ghost = None
+        it = getattr(self, "_drag_item", None)
+        self._drag_item = None
+        if it is None:
+            return
+        page = self.page()
+        d = fitz.Point(b.x(), b.y()) * page.derotation_matrix - fitz.Point(a.x(), a.y()) * page.derotation_matrix
+        if abs(d.x) < 0.5 and abs(d.y) < 0.5:
+            return
+        self.push_undo()
+        r = it["rect"]
+        h = r.height
+        redact_text(page, fitz.Rect(r.x0 - 0.5, r.y0 + h * 0.15, r.x1 + 0.5, r.y1 - h * 0.15), fill=False)
+        pt = it["pt"] + d
+        page.insert_text(pt, **it["args"], **it["font"](page))
+        self.placed[self.cur].remove(it)
+        self._edited()
+        self._remember_placed(pt, it["args"], it["font"])
 
     def on_rect(self, r):
         if self.tool == "redact":

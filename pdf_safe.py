@@ -452,6 +452,17 @@ _LOOKALIKE = [
 ]
 
 
+_SAME_METRICS = ("calibri", "carlito", "cambria", "caladea", "courier", "liberationmono", "cousine", "times",
+                 "liberationserif", "tinos", "arial", "helvetica", "liberationsans", "arimo")
+
+
+def same_metrics(fontname):
+    """True when our free stand-in has exactly the same letter widths (Arial/Helvetica, Times, Courier,
+    Calibri, Cambria): the edited text then looks the same, no need to warn"""
+    k = _key(_base(fontname))
+    return any(x in k for x in _SAME_METRICS)
+
+
 def _style(fontname, flags):
     n = (fontname or "").lower()
     bold = bool(flags & 16) or any(k in n for k in ("bold", "black", "heavy", "semibold", "demi"))
