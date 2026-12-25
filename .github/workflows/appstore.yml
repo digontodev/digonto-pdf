@@ -1,0 +1,85 @@
+name: App Store pages
+# fills the App Store page of the iPhone apps (texts, category, age rating, free price, build) and takes
+# screenshots on the iPhone and iPad simulators (light and dark), then uploads them. Uses the App Store Connect key.
+on:
+  workflow_dispatch:
+    inputs:
+      apps: {description: "apps", default: "pdf video qr notes audio player images ssh write sheets mail"}
+      shots: {description: "also make and upload screenshots", type: boolean, default: true}
+jobs:
+  listing:
+    runs-on: ubuntu-24.04
+    outputs:
+      apps: ${{ steps.m.outputs.apps }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: pip install -q pyjwt cryptography
+      - env:
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_KEY_P8: ${{ secrets.APPSTORE_KEY_P8 }}
+        run: python3 .github/apple/asc.py listing ${{ inputs.apps }}
+      - id: m
+        run: echo "apps=$(python3 -c "import json,sys;print(json.dumps(sys.argv[1:]))" ${{ inputs.apps }})" >> "$GITHUB_OUTPUT"
+  shots:
+    needs: listing
+    if: ${{ inputs.shots }}
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        app: ${{ fromJSON(needs.listing.outputs.apps) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with: {repository: "digontodev/digonto-${{ matrix.app }}", path: app}
+      - name: Xcode 26 and XcodeGen
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1); sudo xcode-select -s "$X"; xcodebuild -version
+          brew install xcodegen >/dev/null && (cd app/ios && xcodegen)
+          pip3 install -q --break-system-packages pyjwt cryptography || pip3 install -q pyjwt cryptography
+      - name: Build for the simulator
+        run: |
+          cd app/ios; NAME=$(grep -m1 '^name:' project.yml | awk '{print $2}')
+          xcodebuild -project "$NAME.xcodeproj" -scheme "$NAME" -sdk iphonesimulator -configuration Debug -derivedDataPath dd \
+            -skipPackagePluginValidation -skipMacroValidation CODE_SIGNING_ALLOWED=NO build > xb.log 2>&1 || { grep -E "error:" xb.log | head -30; exit 1; }
+          echo "APP=$PWD/dd/Build/Products/Debug-iphonesimulator/$NAME.app" >> "$GITHUB_ENV"
+      - name: Screenshots (iPhone and iPad, light and dark)
+        run: |
+          mkdir -p shots
+          BID="dev.digonto.${{ matrix.app }}"
+          shot() {   # device-type pattern, file prefix
+            T=$(xcrun simctl list devicetypes | grep -E "$1" | tail -1 | sed -E 's/.*\((com\.apple[^)]*)\).*/\1/')
+            R=$(xcrun simctl list runtimes | grep -E "^iOS" | tail -1 | sed -E 's/.* - (com\.apple[^ ]*).*/\1/')
+            U=$(xcrun simctl create shot "$T" "$R")
+            xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b >/dev/null
+            xcrun simctl status_bar "$U" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
+            xcrun simctl install "$U" "$APP"
+            for look in light dark; do
+              xcrun simctl ui "$U" appearance $look
+              xcrun simctl terminate "$U" "$BID" 2>/dev/null || true
+              xcrun simctl launch "$U" "$BID"; sleep 8
+              xcrun simctl io "$U" screenshot "shots/$2-$look.png"
+            done
+            xcrun simctl shutdown "$U"; xcrun simctl delete "$U"
+          }
+          shot "iPhone [0-9]+ Pro Max" iphone
+          shot "iPad Pro 13-inch" ipad
+          sips -g pixelWidth -g pixelHeight shots/*.png
+      - name: Upload the screenshots to App Store Connect
+        env:
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_KEY_P8: ${{ secrets.APPSTORE_KEY_P8 }}
+        run: python3 .github/apple/asc.py screens ${{ matrix.app }} shots
+      - name: Keep a copy on branch store-shots-ios
+        run: |
+          git config user.name Digonto; git config user.email digontodev@proton.me
+          for i in 1 2 3; do
+            git fetch -q origin store-shots-ios 2>/dev/null && git checkout -q -B s FETCH_HEAD || git checkout -q --orphan s
+            git rm -rqf --cached . >/dev/null 2>&1 || true
+            mkdir -p ios/${{ matrix.app }} && cp shots/*.png ios/${{ matrix.app }}/ && git add ios/${{ matrix.app }}
+            git commit -qm "iOS screenshots ${{ matrix.app }}" && git push -q origin HEAD:store-shots-ios && break; sleep 5
+          done
