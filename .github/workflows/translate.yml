@@ -1,0 +1,21 @@
+name: Translate app texts
+# translates .github/i18n/strings-en.json into the Digonto languages with Argos Translate and pushes them to branch i18n-out
+on:
+  workflow_dispatch:
+    inputs:
+      langs: {description: "languages", default: "de,it,bn,es,fr,pt,tr,ar,hi,ru,zh,ja"}
+permissions:
+  contents: write
+jobs:
+  translate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - run: pip install -q argostranslate
+      - run: mkdir -p out && python3 .github/i18n/translate.py "${{ inputs.langs }}"
+      - name: Push the translations
+        run: |
+          git config user.name Digonto; git config user.email digontodev@proton.me
+          git checkout --orphan i18n-out && git rm -rqf . && mkdir -p i18n && cp out/*.json i18n/ && git add i18n
+          git commit -qm "App translations $(date -u +%F)" && git push -f origin HEAD:i18n-out
