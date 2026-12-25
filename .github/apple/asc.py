@@ -174,7 +174,18 @@ if __name__ == "__main__" and sys.argv[1] == "screens":
     for loc in r.get("data", []):
         st, sets = call("GET", f"/v1/appStoreVersionLocalizations/{loc['id']}/appScreenshotSets")
         have = {s["attributes"]["screenshotDisplayType"]: s["id"] for s in sets.get("data", [])}
-        for kind, pat in (("APP_IPHONE_67", "iphone-*.png"), ("APP_IPAD_PRO_3GEN_129", "ipad-*.png")):
+        def png_size(f):
+            h = open(f, "rb").read(24)
+            return int.from_bytes(h[16:20], "big"), int.from_bytes(h[20:24], "big")
+        iph = sorted(glob.glob(os.path.join(d, "iphone-*.png")))
+        # the display type must match the picture size: 6.5" (1242x2688, 1284x2778) or 6.7"/6.9" (1290x2796, 1320x2868)
+        ik = "APP_IPHONE_67"
+        if iph and png_size(iph[0])[0] in (1242, 1284):
+            ik = "APP_IPHONE_65"
+        for wrong in ("APP_IPHONE_65", "APP_IPHONE_67"):
+            if wrong != ik and wrong in have and iph:
+                show("remove set " + wrong, *call("DELETE", f"/v1/appScreenshotSets/{have.pop(wrong)}"))
+        for kind, pat in ((ik, "iphone-*.png"), ("APP_IPAD_PRO_3GEN_129", "ipad-*.png")):
             files = sorted(glob.glob(os.path.join(d, pat)))
             if not files: continue
             sid = have.get(kind)
@@ -199,3 +210,38 @@ if __name__ == "__main__" and sys.argv[1] == "screens":
                 st, done = call("PATCH", f"/v1/appScreenshots/{sc['data']['id']}", {"data": {"type": "appScreenshots", "id": sc["data"]["id"],
                     "attributes": {"uploaded": True, "sourceFileChecksum": hashlib.md5(blob).hexdigest()}}})
                 show(f"{kind} {os.path.basename(f)}", st, done)
+
+
+if __name__ == "__main__" and sys.argv[1] == "submit":
+    # submit <apps>: send the prepared version of each app to App Review (Razaur said yes, 25 Dec 2026)
+    for a in sys.argv[2:]:
+        print("==", a)
+        aid = app_id(a)
+        ver = first(f"/v1/apps/{aid}/appStoreVersions?filter[platform]=IOS&filter[appStoreState]=PREPARE_FOR_SUBMISSION,DEVELOPER_REJECTED,REJECTED,METADATA_REJECTED")
+        if not ver:
+            print("   nothing to submit (already in review or live?)"); continue
+        show("content rights", *call("PATCH", f"/v1/apps/{aid}", {"data": {"type": "apps", "id": aid,
+             "attributes": {"contentRightsDeclaration": "DOES_NOT_USE_THIRD_PARTY_CONTENT"}}}))
+        show("release after approval", *call("PATCH", f"/v1/appStoreVersions/{ver['id']}", {"data": {"type": "appStoreVersions",
+             "id": ver["id"], "attributes": {"releaseType": "AFTER_APPROVAL"}}}))
+        # screenshots must be processed
+        st, r = call("GET", f"/v1/appStoreVersions/{ver['id']}/appStoreVersionLocalizations")
+        for loc in r.get("data", []):
+            st, sets = call("GET", f"/v1/appStoreVersionLocalizations/{loc['id']}/appScreenshotSets?include=appScreenshots")
+            for inc in sets.get("included", []):
+                ds = (inc["attributes"].get("assetDeliveryState") or {}).get("state")
+                print("   screenshot", inc["attributes"].get("fileName"), ds)
+        st, sub = call("POST", "/v1/reviewSubmissions", {"data": {"type": "reviewSubmissions", "attributes": {"platform": "IOS"},
+                       "relationships": {"app": {"data": {"type": "apps", "id": aid}}}}})
+        if st >= 300:
+            # an open submission may exist already: reuse it
+            st2, ex = call("GET", f"/v1/reviewSubmissions?filter[app]={aid}&filter[state]=READY_FOR_REVIEW&limit=1")
+            if not ex.get("data"):
+                show("review submission", st, sub); continue
+            sub = {"data": ex["data"][0]}
+        sid = sub["data"]["id"]
+        show("add version", *call("POST", "/v1/reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems",
+             "relationships": {"reviewSubmission": {"data": {"type": "reviewSubmissions", "id": sid}},
+                               "appStoreVersion": {"data": {"type": "appStoreVersions", "id": ver["id"]}}}}}))
+        show("SUBMITTED for review", *call("PATCH", f"/v1/reviewSubmissions/{sid}", {"data": {"type": "reviewSubmissions",
+             "id": sid, "attributes": {"submitted": True}}}))
