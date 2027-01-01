@@ -7,7 +7,6 @@ except ImportError:  # pragma: no cover
         return s
 
 import os
-import time
 
 try:
     import pymupdf as fitz
@@ -29,7 +28,8 @@ INK, SOFT, LINE, PINK = ui.INK, ui.SOFT, ui.LINE, ui.PINK
 PANEL_QSS = f"""
 QFrame#dgTools {{ background: transparent; border-left: 1px solid rgba(255,255,255,0.10); }}   /* glass, like the prototype */
 QFrame#dgTools QLineEdit {{ background: #F7F4FB; border: 1px solid {LINE}; border-radius: 9px;
-                            padding: 7px 10px 7px 30px; font-size: 13px; }}
+                            padding: 7px 10px; font-size: 13px; }}
+QFrame#dgTools QLineEdit#dgSearch {{ padding-left: 30px; }}
 QFrame#dgTools QListWidget {{ border: none; background: transparent; font-size: 13px; outline: none; }}
 QFrame#dgTools QListWidget::item {{ padding: 6px 6px; border-radius: 8px; color: {INK}; }}
 QFrame#dgTools QListWidget::item:selected {{ background: rgba(255,179,71,0.16); color: #FFD08A; }}
@@ -281,6 +281,7 @@ class ToolsPanel(QFrame):
         lv.setContentsMargins(12, 12, 12, 8)
         lv.setSpacing(4)
         self.search = QLineEdit()
+        self.search.setObjectName("dgSearch")
         self.search.setPlaceholderText(_t("Search tools"))
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self.fill)
@@ -441,6 +442,7 @@ class ToolsPanel(QFrame):
         head.addWidget(back)
         title = QLabel(t.name)
         title.setObjectName("dgTitle")
+        title.setWordWrap(True)                          # wide system fonts: two lines instead of a cut-off panel
         head.addWidget(title, 1)
         v.addLayout(head)
         tip = QLabel(t.tip + ("." if not t.tip.endswith(".") else ""))

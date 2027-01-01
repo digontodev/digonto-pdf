@@ -207,9 +207,9 @@ def op_remove_blank(doc, o, progress=None, stop=None):
 
 PRESETS = [
     # label, ghostscript setting, image dpi, jpeg quality
-    ("Smallest - screen, WhatsApp, email", "screen", 72, 45),
-    ("Small - good quality (recommended)", "ebook", 150, 70),
-    ("Larger - for printing", "printer", 300, 85),
+    ("Smallest (screen, e-mail)", "screen", 72, 45),
+    ("Small, good quality", "ebook", 150, 70),
+    ("Larger (for printing)", "printer", 300, 85),
 ]
 
 
@@ -588,12 +588,12 @@ TOOLS = [
     # Scans
     Tool("ocr", "OCR (make searchable)", "Scans", "ocr", "Read the text of scanned pages so you can search and copy it",
          "doc", [("langs", "languages", "Languages", LANGS, ["eng"]),
-                 ("check", "skip_text", "Skip pages that already have text", True), WHICH, RANGES], op_ocr, "Run OCR"),
+                 ("check", "skip_text", "Skip pages with text", True), WHICH, RANGES], op_ocr, "Run OCR"),
     Tool("clean", "Clean up scans", "Scans", "clean", "Straighten, remove dots, white paper, dark edges away", "doc",
          [("check", "straighten", "Straighten crooked pages", True), ("check", "specks", "Remove dots and dust", True),
-          ("check", "white", "Make the paper white (no shadows)", True), ("check", "darker", "Darker, sharper text", True),
+          ("check", "white", "White paper, no shadows", True), ("check", "darker", "Darker, sharper text", True),
           ("check", "edges", "Remove dark scanner edges", True),
-          ("check", "keep_colour", "Keep colours (logos, photos, stamps stay as they are)", True),
+          ("check", "keep_colour", "Keep colours (photos, stamps)", True),
           ("slider", "strength", "Strength", 0, 100, 60),
           WHICH, RANGES], op_clean, "Clean up", preview=True),
     Tool("blank", "Remove blank pages", "Scans", "blank", "Find and delete empty pages (also empty backs of scans)", "doc",

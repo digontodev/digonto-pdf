@@ -29,6 +29,8 @@ except ImportError:
 
 import digonto_convert as conv
 import digonto_ui as ui
+from pdf_reader import Reader
+from pdf_signpad import DrawSignatureDialog
 import pdf_ops as ops
 import pdf_panel as panel
 import pdf_safe
@@ -37,11 +39,11 @@ try:
 except ImportError:  # pragma: no cover
     def _t(s):
         return s
-from PySide6.QtCore import (QByteArray, QBuffer, QIODevice, QItemSelectionModel, QPointF, QRect, QTimer, QUrl,
+from PySide6.QtCore import (QByteArray, QBuffer, QIODevice, QItemSelectionModel, QPoint, QPointF, QRect, QTimer,
                             QRectF, QSettings, QSize, QStandardPaths, Qt,
                             QThread, Signal)
 from PySide6.QtGui import (QAction, QColor, QFont, QIcon, QImage, QKeySequence,
-                           QPainter, QPainterPath, QPen, QPixmap, QShortcut, QDesktopServices)
+                           QPainter, QPainterPath, QPen, QPixmap, QShortcut)
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QButtonGroup, QCheckBox, QColorDialog,
     QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout,
@@ -53,7 +55,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem, QTabBar, QTabWidget, QToolButton, QVBoxLayout, QWidget, QDoubleSpinBox)
 
 APP_NAME = "Digonto PDF"
-APP_VERSION = "4.5.2"
+APP_VERSION = "4.6.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "assets")
 PDF_FILTER = "PDF files (*.pdf *.PDF)"
@@ -573,6 +575,12 @@ class PageView(QGraphicsView):
     flip = Signal(int)          # wheel at the end of a page: +1 next page, -1 previous page
     dragMoved = Signal(QPointF, QPointF)    # from, now - moving a text that can be moved
     dragDone = Signal(QPointF, QPointF)     # from, to
+    readPress = Signal(QPointF, bool)       # mode "read" (select text, links): place, shift held
+    readMove = Signal(QPointF)
+    readRelease = Signal(QPointF, bool)     # place, was it a drag
+    readDouble = Signal(QPointF)
+    readMenu = Signal(QPointF, QPoint)      # place on the page, place on the screen
+    resized = Signal()
 
     def __init__(self):
         super().__init__()
@@ -586,7 +594,9 @@ class PageView(QGraphicsView):
         self.setMouseTracking(True)
         self.page_item = None
         self.zoom = 1.25
-        self.mode = None          # None | "click" | "rect"
+        self.mode = "read"        # read | click | rect | None (items on the page take the mouse: signatures)
+        self._read_from = None
+        self._read_moved = False
         self._start = None
         self._band = None
         self._flip_t = 0.0
@@ -639,9 +649,24 @@ class PageView(QGraphicsView):
                 return
             super().wheelEvent(e)
 
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self.resized.emit()
+
+    def contextMenuEvent(self, e):
+        if self.mode == "read" and self.page_item is not None:
+            self.readMenu.emit(self.mapToScene(e.pos()), e.globalPos())
+            e.accept()
+            return
+        super().contextMenuEvent(e)
+
     def mousePressEvent(self, e):
         if self.mode and e.button() == Qt.LeftButton:
             p = self.mapToScene(e.position().toPoint())
+            if self.mode == "read":
+                self._read_from, self._read_moved = p, False
+                self.readPress.emit(p, bool(e.modifiers() & Qt.ShiftModifier))
+                return
             if self.mode == "click":
                 if self.can_drag is not None and self.can_drag(p):
                     self._drag_from, self._dragging = p, False      # a click or a drag: decided on release
@@ -658,6 +683,9 @@ class PageView(QGraphicsView):
         super().mousePressEvent(e)
 
     def mouseDoubleClickEvent(self, e):
+        if self.mode == "read" and e.button() == Qt.LeftButton:
+            self.readDouble.emit(self.mapToScene(e.position().toPoint()))
+            return
         if self.mode == "click" and e.button() == Qt.LeftButton:
             self.doubleClicked.emit(self.mapToScene(e.position().toPoint()))
             return
@@ -665,6 +693,11 @@ class PageView(QGraphicsView):
 
     def mouseMoveEvent(self, e):
         p = self.mapToScene(e.position().toPoint())
+        if self._read_from is not None:
+            if self._read_moved or (p - self._read_from).manhattanLength() * self.zoom > 4:
+                self._read_moved = True
+                self.readMove.emit(p)
+            return
         if self._drag_from is not None:
             if not self._dragging and (p - self._drag_from).manhattanLength() * self.zoom > 4:
                 self._dragging = True
@@ -679,6 +712,10 @@ class PageView(QGraphicsView):
         super().mouseMoveEvent(e)
 
     def mouseReleaseEvent(self, e):
+        if self._read_from is not None and e.button() == Qt.LeftButton:
+            self._read_from = None
+            self.readRelease.emit(self.mapToScene(e.position().toPoint()), self._read_moved)
+            return
         if self._drag_from is not None:
             start, was = self._drag_from, self._dragging
             self._drag_from, self._dragging = None, False
@@ -705,121 +742,6 @@ def signatures_dir():
     d = os.path.join(base, "signatures")
     os.makedirs(d, exist_ok=True)
     return d
-
-
-class SignaturePad(QWidget):
-    def __init__(self):
-        super().__init__()
-        self.setMinimumSize(640, 240)
-        self.strokes = []          # list of (color, width, [QPointF])
-        self.color = QColor("#000000")
-        self.pen_width = 3
-        self.setCursor(Qt.CrossCursor)
-
-    def clear(self):
-        self.strokes = []
-        self.update()
-
-    def undo(self):
-        if self.strokes:
-            self.strokes.pop()
-            self.update()
-
-    def mousePressEvent(self, e):
-        if e.button() == Qt.LeftButton:
-            self.strokes.append((QColor(self.color), self.pen_width, [e.position()]))
-            self.update()
-
-    def mouseMoveEvent(self, e):
-        if e.buttons() & Qt.LeftButton and self.strokes:
-            self.strokes[-1][2].append(e.position())
-            self.update()
-
-    @staticmethod
-    def path_for(pts):
-        path = QPainterPath(pts[0])
-        if len(pts) == 1:
-            path.lineTo(pts[0] + QPointF(0.1, 0.1))
-            return path
-        for i in range(1, len(pts) - 1):
-            mid = (pts[i] + pts[i + 1]) / 2
-            path.quadTo(pts[i], mid)
-        path.lineTo(pts[-1])
-        return path
-
-    def paint_strokes(self, p, scale=1.0, offset=QPointF(0, 0)):
-        p.setRenderHint(QPainter.Antialiasing)
-        for color, width, pts in self.strokes:
-            p.setPen(QPen(color, width * scale, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
-            p.setBrush(Qt.NoBrush)
-            path = self.path_for([(q - offset) * scale for q in pts])
-            p.drawPath(path)
-
-    def paintEvent(self, e):
-        p = QPainter(self)
-        p.fillRect(self.rect(), Qt.white)
-        p.setPen(QPen(QColor("#BBBBBB"), 1, Qt.DashLine))
-        y = int(self.height() * 0.72)
-        p.drawLine(30, y, self.width() - 30, y)
-        p.setPen(QColor("#AAAAAA"))
-        if not self.strokes:
-            p.drawText(self.rect(), Qt.AlignCenter, "Sign here with the mouse, touchpad or pen")
-        self.paint_strokes(p)
-        p.end()
-
-    def to_image(self, scale=4):
-        """Transparent PNG, cropped to the ink."""
-        if not self.strokes:
-            return None
-        bounds = QRectF()
-        for _, w, pts in self.strokes:
-            for q in pts:
-                bounds = bounds.united(QRectF(q.x() - w, q.y() - w, 2 * w, 2 * w))
-        bounds = bounds.adjusted(-4, -4, 4, 4)
-        img = QImage(int(bounds.width() * scale) + 1, int(bounds.height() * scale) + 1, QImage.Format_ARGB32)
-        img.fill(Qt.transparent)
-        p = QPainter(img)
-        self.paint_strokes(p, scale, bounds.topLeft())
-        p.end()
-        return img
-
-
-class DrawSignatureDialog(QDialog):
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle(_t("Draw your signature"))
-        lay = QVBoxLayout(self)
-        self.pad = SignaturePad()
-        lay.addWidget(self.pad, 1)
-        row = QHBoxLayout()
-        row.addWidget(QLabel(_t("Color:")))
-        self.color = QComboBox()
-        for name, c in (("Black", "#000000"), ("Blue", "#1A3FA8"), ("Dark blue", "#0B2161"), ("Red", "#B00020")):
-            self.color.addItem(name, c)
-        self.color.currentIndexChanged.connect(lambda: setattr(self.pad, "color", QColor(self.color.currentData())))
-        row.addWidget(self.color)
-        row.addWidget(QLabel(_t("  Pen size:")))
-        self.size = QSlider(Qt.Horizontal)
-        self.size.setRange(1, 10)
-        self.size.setValue(3)
-        self.size.setFixedWidth(140)
-        self.size.valueChanged.connect(lambda v: setattr(self.pad, "pen_width", v))
-        row.addWidget(self.size)
-        row.addStretch()
-        u = QPushButton(_t("Undo stroke"))
-        u.clicked.connect(self.pad.undo)
-        c = QPushButton(_t("Clear"))
-        c.clicked.connect(self.pad.clear)
-        row.addWidget(u)
-        row.addWidget(c)
-        lay.addLayout(row)
-        self.keep = QCheckBox(_t("Keep this signature for next time"))
-        self.keep.setChecked(True)
-        lay.addWidget(self.keep)
-        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        bb.accepted.connect(self.accept)
-        bb.rejected.connect(self.reject)
-        lay.addWidget(bb)
 
 
 class SignatureItem(QGraphicsItem):
@@ -1117,6 +1039,45 @@ class PageList(QListWidget):
             self.reordered.emit(after)
 
 
+class PageTop(QWidget):
+    """page number in the tool bar: [ 3 ] / 12 - type a number and press Enter"""
+
+    def __init__(self):
+        super().__init__()
+        self.tab = None
+        h = QHBoxLayout(self)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.setSpacing(6)
+        self.box = PageBox()
+        self.box.setFixedSize(46, 30)
+        self.box.setToolTip(_t("Page (type a number and press Enter)"))
+        self.box.setStyleSheet("QLineEdit{border:1px solid rgba(255,255,255,0.18); border-radius:8px; padding:2px; color:#F3EAF7;"
+                               " font-size:13px; font-weight:600; background:rgba(255,255,255,0.06);}"
+                               "QLineEdit:focus{border:1px solid #D8456A;} QLineEdit:disabled{color:#6E5C9E;}")
+        self.total = QLabel("/ 0")
+        self.total.setStyleSheet("color:#C9B6DA; font-size:13px; background:transparent;")
+        h.addWidget(self.box)
+        h.addWidget(self.total)
+        self.box.valueChanged.connect(self._go)
+        self.show_tab(None)
+
+    def _go(self, v):
+        if self.tab is not None:
+            self.tab.goto(v - 1)
+            self.tab.view.setFocus()
+
+    def show_tab(self, tab):
+        self.tab = tab
+        self.box.setEnabled(tab is not None and tab.count() > 1)
+        self.box.blockSignals(True)
+        self.box.setMaximum(tab.count() if tab else 1)
+        self.box.setValue(tab.cur + 1 if tab else 1)
+        if tab is None:
+            self.box.setText("")
+        self.box.blockSignals(False)
+        self.total.setText(f"/ {tab.count()}" if tab else "/ 0")
+
+
 class _Toast(QLabel):
     """a short message over the page, bottom left (the prototype has no status bar)"""
     def __init__(self, host):
@@ -1282,6 +1243,8 @@ class DocTab(QWidget):
         QShortcut(QKeySequence(Qt.Key_Backspace), self.view, activated=self.remove_selected_sig)
         QShortcut(QKeySequence.Delete, self.thumbs, activated=self.delete_pages)
 
+        self.reader = Reader(self)
+        self.view.resized.connect(self.reader.bar.place)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._fill_thumbs)
         self._fitted = False
@@ -1366,6 +1329,7 @@ class DocTab(QWidget):
         self.page_spin.setEnabled(n > 1)
         self._select_rows(select if select else [self.cur])
         self.show_current()
+        self.reader.doc_changed()
 
     def _select_rows(self, rows):
         self.thumbs.blockSignals(True)
@@ -1434,6 +1398,10 @@ class DocTab(QWidget):
                 sc.addItem(it)
         if self.tool == "edit":
             self.load_lines()
+        self.reader.page_shown()
+        top = getattr(self.window(), "page_top", None)
+        if top is not None:
+            top.show_tab(self)
 
     def zoom_by(self, f):
         self.view.set_zoom(self.view.zoom * f, self.page())
@@ -1555,14 +1523,16 @@ class DocTab(QWidget):
 
     def set_tool(self, name, layout=None):
         """name: pages | sign | edit | redact | None.  The controls go into `layout` (the tools panel)."""
-        prev, self.tool = self.tool, name          # set first: saving below must not open the tool a second time
+        self.tool = name                           # set first: saving below must not open the tool a second time
         self.apply_pending()
         if layout is not None:
             self.strip_lay = layout
         if name is not None and getattr(self, "strip_lay", None) is not None:
             self._clear_layout(self.strip_lay)      # never two sets of buttons in the panel
-        self.view.mode = None
+        self.view.mode = "read" if name in (None, "pages") else None
         self.view.unsetCursor()
+        self.view.viewport().unsetCursor()
+        self.reader.clear_selection()
         self.clear_hl()
         self.close_preview()
         if name is None:
@@ -1583,16 +1553,25 @@ class DocTab(QWidget):
     def _tool_sign(self):
         self._btn("Draw new...", self.sig_draw)
         self._btn("Add image...", self.sig_image)
+        self.sig_title = self._label("Your signatures")
+        self.sig_title.setObjectName("dgField")
         self.sig_combo = QComboBox()
         self.sig_combo.setIconSize(QSize(110, 36))
         self.sig_combo.setMinimumWidth(150)
         self.strip_lay.addWidget(self.sig_combo)
+        self.sig_saved = [self.sig_title, self.sig_combo,
+                          self._btn("Place on this page", self.sig_place, "Put the chosen signature on this page, then drag / resize it"),
+                          self._btn("Delete from my list", self.sig_forget, "Delete the chosen signature from your list")]
         self._sig_load_library()
-        self._btn("Place on page", self.sig_place, "Put the chosen signature on this page, then drag / resize it")
-        self._btn("Remove", self.remove_selected_sig, "Remove the selected signature from the page")
-        self._btn("Forget", self.sig_forget, "Delete the chosen signature from your list")
-        self._btn("Apply", self.apply_pending, "Write the placed signatures into the PDF")
-        self._label("Drag to move, blue corner to resize. Apply writes it into the PDF.", grey=True)
+        self._sig_sync()
+        self._label("Drag it to move, blue corner to resize, Delete to take it away.", grey=True)
+        b = self._btn("Write into the PDF", self.apply_pending, "Write the placed signatures into the PDF (saving does this too)")
+        b.setObjectName("dgPrimary")
+
+    def _sig_sync(self):
+        """the list of saved signatures is only there when there is one"""
+        for w in self.sig_saved:
+            w.setVisible(self.sig_combo.count() > 0)
 
     def _tool_edit(self):
         self.mode_group = QButtonGroup(self)
@@ -1860,6 +1839,7 @@ class DocTab(QWidget):
         self.sig_combo.addItem(QIcon(canvas), f"Signature {self.sig_combo.count() + 1}", (img, png, path))
         if select:
             self.sig_combo.setCurrentIndex(self.sig_combo.count() - 1)
+        self._sig_sync()
 
     def _sig_save(self, png):
         path = os.path.join(signatures_dir(), f"signature_{int(time.time() * 1000)}.png")
@@ -1916,6 +1896,7 @@ class DocTab(QWidget):
         if path and os.path.exists(path):
             os.remove(path)
         self.sig_combo.removeItem(i)
+        self._sig_sync()
 
     def sig_place(self):
         i = self.sig_combo.currentIndex()
@@ -2209,8 +2190,14 @@ class DocTab(QWidget):
         self._edited()
 
     def _edited(self):
-        self.view.show_page(self.page())
         self.load_lines()
+        self.page_repainted()
+        self.reader.doc_changed()
+
+    def page_repainted(self):
+        """this page's content changed (text, marks): the big view and its small picture"""
+        self.view.show_page(self.page())
+        self.reader.page_shown()
         self._thumb_next = min(self._thumb_next, self.cur)
         try:
             page = self.page()
@@ -2375,11 +2362,14 @@ class MainWindow(QMainWindow):
         self.zoom_top.setFixedWidth(58)
         self.zoom_top.setAlignment(Qt.AlignCenter)
         self.zoom_top.setStyleSheet("color:#C9B6DA; font-size:13px;")
+        self.page_top = PageTop()
         self.rail = ui.Rail(
             [("open", "open", "Open PDF (Ctrl+O)", self.open_dialog),
              ("save", "save", "Save (Ctrl+S)", lambda: self._cur() and self._cur().save()),
              ("undo", "undo", "Undo (Ctrl+Z)", lambda: self._cur() and self._cur().undo()),
              ("redo", "redo", "Redo (Ctrl+Shift+Z)", lambda: self._cur() and self._cur().redo()),
+             None,
+             self.page_top,
              None,
              ("zoomout", "zoomout", "Zoom out (Ctrl -)", lambda: self._cur() and self._cur().zoom_by(1 / 1.2)),
              self.zoom_top,
@@ -2448,7 +2438,7 @@ class MainWindow(QMainWindow):
         self.recent_menu = fm.addMenu(_t("Open recent"))
         self.recent_menu.aboutToShow.connect(self._fill_recent)
         act(fm, "Create PDF...", "Ctrl+N", lambda: self.create_dialog())
-        act(fm, "Scan from scanner or camera...", "Ctrl+Shift+N", self.scan_dialog)
+        act(fm, "Scan...", "Ctrl+Shift+N", self.scan_dialog)
         fm.addSeparator()
         self.act_save = act(fm, "Save", "Ctrl+S", lambda: self._cur() and self._cur().save())
         self.act_saveas = act(fm, "Save as...", "Ctrl+Shift+S", lambda: self._cur() and self._cur().save(True))
@@ -2464,13 +2454,33 @@ class MainWindow(QMainWindow):
         em = mb.addMenu(_t("Edit"))
         self.act_undo = act(em, "Undo", "Ctrl+Z", lambda: self._cur() and self._cur().undo())
         self.act_redo = act(em, "Redo", "Ctrl+Shift+Z", lambda: self._cur() and self._cur().redo())
-        act(em, "Find a tool", "Ctrl+F", self._find_tool)
+        em.addSeparator()
+        self.act_read = [act(em, "Copy", "Ctrl+C", lambda: self._cur() and self._cur().reader.copy()),
+                         act(em, "Select all", "Ctrl+A", self._select_all)]
+        em.addSeparator()
+        self.act_read += [act(em, "Highlight the selected text", "Ctrl+H", lambda: self._cur() and self._cur().reader.mark("highlight")),
+                          act(em, "Underline the selected text", "Ctrl+U", lambda: self._cur() and self._cur().reader.mark("underline")),
+                          act(em, "Strike out the selected text", None, lambda: self._cur() and self._cur().reader.mark("strike"))]
+        em.addSeparator()
+        self.act_read += [act(em, "Find in this PDF...", "Ctrl+F", lambda: self._cur() and self._cur().reader.open_find()),
+                          act(em, "Find next", "F3", lambda: self._cur() and self._cur().reader.step(1)),
+                          act(em, "Find previous", "Shift+F3", lambda: self._cur() and self._cur().reader.step(-1))]
+        act(em, "Find a tool", "Ctrl+K", self._find_tool)
         vm = mb.addMenu(_t("View"))
         act(vm, "Page list", "Ctrl+L", self.toggle_pages)
         act(vm, "Zoom in", "Ctrl++", lambda: self._cur() and self._cur().zoom_by(1.2))
         act(vm, "Zoom out", "Ctrl+-", lambda: self._cur() and self._cur().zoom_by(1 / 1.2))
         act(vm, "Fit width", "Ctrl+0", lambda: self._cur() and self._cur().fit_width())
         act(vm, "Fit page", "Ctrl+9", lambda: self._cur() and self._cur().fit_page())
+
+    def _select_all(self):
+        d = self._cur()
+        if d is None:
+            return
+        if d.thumbs.hasFocus():              # in the page list: all pages
+            d.thumbs.selectAll()
+        elif d.view.mode == "read":
+            d.reader.select_all()
 
     def _find_tool(self):
         self.tools.back()
@@ -2548,9 +2558,11 @@ class MainWindow(QMainWindow):
         d = self._cur()
         batch = len(self.batch.files) if self.centre.currentIndex() == 2 else 0
         for a in (self.act_save, self.act_saveas, self.act_upload, self.act_close, self.act_undo, self.act_redo,
-                  self.act_print):
+                  self.act_print, *self.act_read):
             a.setEnabled(d is not None)
-        self.rail.set_enabled(["save", "print", "pen", "pages", "undo", "redo", "zoomin", "zoomout"], d is not None)
+        self.page_top.show_tab(d)
+        self.rail.set_enabled(["save", "print", "pen", "pages", "zoomin", "zoomout"], d is not None)
+        self._undo_buttons()
         if d is not None:
             d._zoom_text()
         fr = getattr(self, "_dg_frame", None)
@@ -2563,7 +2575,17 @@ class MainWindow(QMainWindow):
             self.tool_opened(self.tools.current)
         self.setWindowTitle(f"{d.name} - {APP_NAME}" if d else APP_NAME)
 
+    def _undo_buttons(self):
+        d = self._cur()
+        can_undo = d is not None and bool(d.undo_stack or any(d.pending.values()))
+        can_redo = d is not None and bool(d.redo_stack)
+        self.rail.set_enabled(["undo"], can_undo)
+        self.rail.set_enabled(["redo"], can_redo)
+        self.act_undo.setEnabled(can_undo)
+        self.act_redo.setEnabled(can_redo)
+
     def _title_changed(self):
+        self._undo_buttons()
         for i in range(self.tabs.count()):
             w = self.tabs.widget(i)
             if isinstance(w, DocTab):

@@ -1,5 +1,12 @@
 # To do - Digonto Pdf
 
+- [x] 4.6.0: reader: find in the PDF, select + copy text, highlight / underline / strike out, links, page number in the tool bar;
+      tools panel: nothing cut off any more, arrows on drop-downs, tidy Sign panel (pdf_reader.py, tests/test_reader.py)
+- [x] 4.6.0: sign on the trackpad by touch (Mac: whole trackpad; Windows, Linux: Space key), tablet pen with pressure (pdf_signpad.py);
+      colours: saving never changes print colours (CMYK) or special profiles, scans are in colour, red "no scanner" message
+- [ ] Try on a real MacBook trackpad, a real pen tablet and a real scanner
+- [ ] Next: fill in forms, notes / comments, bookmarks list, continuous scrolling
+
 Updated 22 Dec 2026. Tick items off (`- [x]`) or remove them when done.
 
 - [x] 4.4.0: Scan from scanner (network eSCL / AirScan, Linux SANE, Windows WIA) or camera (page corners, straightened) -> PDF + OCR
