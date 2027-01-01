@@ -30,6 +30,7 @@ except ImportError:
 import digonto_convert as conv
 import digonto_ui as ui
 from pdf_reader import Reader
+from pdf_signpad import DrawSignatureDialog
 import pdf_ops as ops
 import pdf_panel as panel
 import pdf_safe
@@ -741,121 +742,6 @@ def signatures_dir():
     d = os.path.join(base, "signatures")
     os.makedirs(d, exist_ok=True)
     return d
-
-
-class SignaturePad(QWidget):
-    def __init__(self):
-        super().__init__()
-        self.setMinimumSize(640, 240)
-        self.strokes = []          # list of (color, width, [QPointF])
-        self.color = QColor("#000000")
-        self.pen_width = 3
-        self.setCursor(Qt.CrossCursor)
-
-    def clear(self):
-        self.strokes = []
-        self.update()
-
-    def undo(self):
-        if self.strokes:
-            self.strokes.pop()
-            self.update()
-
-    def mousePressEvent(self, e):
-        if e.button() == Qt.LeftButton:
-            self.strokes.append((QColor(self.color), self.pen_width, [e.position()]))
-            self.update()
-
-    def mouseMoveEvent(self, e):
-        if e.buttons() & Qt.LeftButton and self.strokes:
-            self.strokes[-1][2].append(e.position())
-            self.update()
-
-    @staticmethod
-    def path_for(pts):
-        path = QPainterPath(pts[0])
-        if len(pts) == 1:
-            path.lineTo(pts[0] + QPointF(0.1, 0.1))
-            return path
-        for i in range(1, len(pts) - 1):
-            mid = (pts[i] + pts[i + 1]) / 2
-            path.quadTo(pts[i], mid)
-        path.lineTo(pts[-1])
-        return path
-
-    def paint_strokes(self, p, scale=1.0, offset=QPointF(0, 0)):
-        p.setRenderHint(QPainter.Antialiasing)
-        for color, width, pts in self.strokes:
-            p.setPen(QPen(color, width * scale, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
-            p.setBrush(Qt.NoBrush)
-            path = self.path_for([(q - offset) * scale for q in pts])
-            p.drawPath(path)
-
-    def paintEvent(self, e):
-        p = QPainter(self)
-        p.fillRect(self.rect(), Qt.white)
-        p.setPen(QPen(QColor("#BBBBBB"), 1, Qt.DashLine))
-        y = int(self.height() * 0.72)
-        p.drawLine(30, y, self.width() - 30, y)
-        p.setPen(QColor("#AAAAAA"))
-        if not self.strokes:
-            p.drawText(self.rect(), Qt.AlignCenter, "Sign here with the mouse, touchpad or pen")
-        self.paint_strokes(p)
-        p.end()
-
-    def to_image(self, scale=4):
-        """Transparent PNG, cropped to the ink."""
-        if not self.strokes:
-            return None
-        bounds = QRectF()
-        for _, w, pts in self.strokes:
-            for q in pts:
-                bounds = bounds.united(QRectF(q.x() - w, q.y() - w, 2 * w, 2 * w))
-        bounds = bounds.adjusted(-4, -4, 4, 4)
-        img = QImage(int(bounds.width() * scale) + 1, int(bounds.height() * scale) + 1, QImage.Format_ARGB32)
-        img.fill(Qt.transparent)
-        p = QPainter(img)
-        self.paint_strokes(p, scale, bounds.topLeft())
-        p.end()
-        return img
-
-
-class DrawSignatureDialog(QDialog):
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle(_t("Draw your signature"))
-        lay = QVBoxLayout(self)
-        self.pad = SignaturePad()
-        lay.addWidget(self.pad, 1)
-        row = QHBoxLayout()
-        row.addWidget(QLabel(_t("Color:")))
-        self.color = QComboBox()
-        for name, c in (("Black", "#000000"), ("Blue", "#1A3FA8"), ("Dark blue", "#0B2161"), ("Red", "#B00020")):
-            self.color.addItem(name, c)
-        self.color.currentIndexChanged.connect(lambda: setattr(self.pad, "color", QColor(self.color.currentData())))
-        row.addWidget(self.color)
-        row.addWidget(QLabel(_t("  Pen size:")))
-        self.size = QSlider(Qt.Horizontal)
-        self.size.setRange(1, 10)
-        self.size.setValue(3)
-        self.size.setFixedWidth(140)
-        self.size.valueChanged.connect(lambda v: setattr(self.pad, "pen_width", v))
-        row.addWidget(self.size)
-        row.addStretch()
-        u = QPushButton(_t("Undo stroke"))
-        u.clicked.connect(self.pad.undo)
-        c = QPushButton(_t("Clear"))
-        c.clicked.connect(self.pad.clear)
-        row.addWidget(u)
-        row.addWidget(c)
-        lay.addLayout(row)
-        self.keep = QCheckBox(_t("Keep this signature for next time"))
-        self.keep.setChecked(True)
-        lay.addWidget(self.keep)
-        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        bb.accepted.connect(self.accept)
-        bb.rejected.connect(self.reject)
-        lay.addWidget(bb)
 
 
 class SignatureItem(QGraphicsItem):
@@ -2552,7 +2438,7 @@ class MainWindow(QMainWindow):
         self.recent_menu = fm.addMenu(_t("Open recent"))
         self.recent_menu.aboutToShow.connect(self._fill_recent)
         act(fm, "Create PDF...", "Ctrl+N", lambda: self.create_dialog())
-        act(fm, "Scan from scanner or camera...", "Ctrl+Shift+N", self.scan_dialog)
+        act(fm, "Scan...", "Ctrl+Shift+N", self.scan_dialog)
         fm.addSeparator()
         self.act_save = act(fm, "Save", "Ctrl+S", lambda: self._cur() and self._cur().save())
         self.act_saveas = act(fm, "Save as...", "Ctrl+Shift+S", lambda: self._cur() and self._cur().save(True))

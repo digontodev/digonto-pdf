@@ -33,3 +33,10 @@ jobs:
           QT_QPA_PLATFORM: offscreen
           PYTHONUTF8: "1"
         run: python tests/test_reader.py
+      - name: Colours, signing, scan window
+        if: always()
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+          PYTHONUTF8: "1"
+        run: python tests/test_colours_sign.py

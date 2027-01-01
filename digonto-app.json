@@ -9,6 +9,7 @@
     "pdf_ops.py",
     "pdf_panel.py",
     "pdf_reader.py",
+    "pdf_signpad.py",
     "pdf_scan.py",
     "pdf_scanui.py",
     "pdf_acquire.py",

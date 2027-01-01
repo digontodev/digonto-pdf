@@ -232,8 +232,8 @@ def shrink_images(doc, max_dpi=215, target=200):
                 continue
             try:
                 pix = fitz.Pixmap(doc, xref)
-                if pix.alpha or pix.colorspace is None or pix.colorspace.n not in (1, 3):
-                    pix = fitz.Pixmap(fitz.csRGB, pix)
+                if pix.alpha or pix.colorspace is None or pix.colorspace.n != 1:
+                    pix = fitz.Pixmap(fitz.csRGB, pix)           # also turns scanner / AdobeRGB colours into the right RGB
                     if pix.alpha:
                         pix = fitz.Pixmap(pix, 0)
                 k = target / dpi
@@ -285,8 +285,15 @@ def _jpeg(pix, quality=90):
     return pix.tobytes("jpeg", jpg_quality=quality)
 
 
+def _usual_profile(icc):
+    """True for the plain screen profiles (sRGB, or the grey one MuPDF adds): without them the colours are the same.
+    Any other profile (scanner, AdobeRGB, Display P3 ...) says what the colours really are and has to stay."""
+    return any(w in icc for n in ("sRGB", "Artifex") for w in (n.encode(), n.encode("utf-16-be")))
+
+
 def _plain_images(doc):
-    """page pictures: DeviceRGB / DeviceGray instead of the ICC profile MuPDF adds to every JPEG"""
+    """page pictures: DeviceRGB / DeviceGray instead of the ICC profile MuPDF adds to every JPEG.
+    Only where that changes no colour: print colours (CMYK) and special profiles stay as they are."""
     for x in range(1, doc.xref_length()):
         try:
             if doc.xref_get_key(x, "Subtype")[1] != "/Image" or doc.xref_get_key(x, "Filter")[1] != "/DCTDecode":
@@ -295,12 +302,10 @@ def _plain_images(doc):
             if cs[0] == "array" and "ICCBased" in cs[1] or cs[0] == "xref":
                 obj = doc.xref_object(int(cs[1].split()[0]), compressed=True) if cs[0] == "xref" else cs[1]
                 if "ICCBased" in obj:
-                    n = 1
-                    try:
-                        ref = obj.split("ICCBased")[1].split()[0]
-                        n = int(doc.xref_get_key(int(ref), "N")[1])
-                    except Exception:
-                        n = 3
+                    ref = int(obj.split("ICCBased")[1].split()[0])
+                    n = int(doc.xref_get_key(ref, "N")[1])
+                    if n not in (1, 3) or not _usual_profile(doc.xref_stream(ref) or b""):
+                        continue
                     doc.xref_set_key(x, "ColorSpace", "/DeviceGray" if n == 1 else "/DeviceRGB")
         except Exception:
             continue

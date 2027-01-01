@@ -588,7 +588,7 @@ TOOLS = [
     # Scans
     Tool("ocr", "OCR (make searchable)", "Scans", "ocr", "Read the text of scanned pages so you can search and copy it",
          "doc", [("langs", "languages", "Languages", LANGS, ["eng"]),
-                 ("check", "skip_text", "Skip pages that already have text", True), WHICH, RANGES], op_ocr, "Run OCR"),
+                 ("check", "skip_text", "Skip pages with text", True), WHICH, RANGES], op_ocr, "Run OCR"),
     Tool("clean", "Clean up scans", "Scans", "clean", "Straighten, remove dots, white paper, dark edges away", "doc",
          [("check", "straighten", "Straighten crooked pages", True), ("check", "specks", "Remove dots and dust", True),
           ("check", "white", "White paper, no shadows", True), ("check", "darker", "Darker, sharper text", True),

@@ -177,11 +177,14 @@ def clean_rgb(rgb, straighten=True, specks=True, darker=True, white=True, edges=
         hi = 235 - 25 * strength
         new = np.clip((lum - lo) / max(hi - lo, 1) * 255.0, 0, 255)
         ratio = np.where(lum > 1, new / np.maximum(lum, 1.0), 1.0)
+        if not white:
+            ratio = np.minimum(ratio, 1.0)                       # the paper keeps its own colour
         out = np.clip(out * (1.0 + (ratio - 1.0) * grey)[..., None], 0, 255)
         lum = lum_of(out)
     res = np.where(g3 > 0, out, f).astype(np.uint8)              # colour pixels: exactly the original
     sure = grey > 0.95
-    res[((lum > 225) & sure) | paperish] = 255                    # paper: pure white
+    if white:
+        res[((lum > 225) & sure) | paperish] = 255                # paper: pure white
     if specks:
         gl = lum.astype(np.uint8)
         clean = despeckle(gl, 1 if strength < 0.5 else 2)

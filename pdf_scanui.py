@@ -135,7 +135,7 @@ class CornerView(QWidget):
 class ScanDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle(_t("Scan from scanner or camera"))
+        self.setWindowTitle(_t("Scan"))
         self.resize(980, 700)
         self.result = None                   # PDF bytes
         self.pages = []                      # [(bytes, dpi or None)]
@@ -146,6 +146,14 @@ class ScanDialog(QDialog):
         self.br.pages.connect(self._got_pages)
         self.br.done.connect(self._made)
         v = QVBoxLayout(self)
+        self.warn = QLabel(_t("You don't have a scanner installed. Install a scanner first, then press “Look again”."))
+        self.warn.setObjectName("dgNoScanner")
+        self.warn.setWordWrap(True)
+        self.warn.setAlignment(Qt.AlignCenter)
+        self.warn.setStyleSheet("/*dg-keep*/QLabel#dgNoScanner{color:#FF6B6B; font-size:15px; font-weight:700; padding:9px;"
+                                " border:1px solid #FF6B6B; border-radius:10px; background:rgba(255,90,90,0.10);}")
+        self.warn.hide()
+        v.addWidget(self.warn)
         # source + options
         top = QHBoxLayout()
         top.addWidget(QLabel(_t("Scan from")))
@@ -161,7 +169,7 @@ class ScanDialog(QDialog):
         opts = QHBoxLayout()
         self.mode = QComboBox()
         self.mode.addItems(list(acq.MODES))
-        self.mode.setCurrentText("Grey")
+        self.mode.setCurrentText("Colour")
         self.dpi = QComboBox()
         self.dpi.addItems(["150", "200", "300", "600"])
         self.dpi.setCurrentText("300")
@@ -229,8 +237,9 @@ class ScanDialog(QDialog):
         v.addWidget(self.strip)
         # finish
         bottom = QHBoxLayout()
-        self.clean = QCheckBox(_t("Clean up (straight, white paper - colours stay)"))
-        self.clean.setChecked(True)
+        self.clean = QCheckBox(_t("Clean up (straight, white paper)"))
+        self.clean.setToolTip(_t("Off: every colour stays exactly as scanned. On: the paper becomes white and the text darker."))
+        self.clean.setChecked(False)
         self.ocr = QCheckBox(_t("Make the text searchable (OCR)"))
         self.ocr.setChecked(True)
         self.lang = QComboBox()
@@ -294,6 +303,7 @@ class ScanDialog(QDialog):
         self._src_changed()
 
     def find(self):
+        self.warn.hide()
         self.hint.setText(_t("Looking for scanners on this computer and the home network …"))
 
         def work():
@@ -307,9 +317,10 @@ class ScanDialog(QDialog):
     def _found(self, devs):
         self.devices = devs
         self._fill_sources(devs)
+        self.warn.setVisible(not devs)
         if not devs:
-            self.hint.setText("No scanner found. Switch the scanner on (same Wi-Fi / network as this computer), then "
-                              "“Look again” - or type its address, or use a camera.")
+            self.hint.setText("Is it already installed? Switch it on and connect it (USB, or the same Wi-Fi as this computer). "
+                              "You can also type its network address above, or use a camera.")
 
     def _src_changed(self, *_):
         data = self.src.currentData()
@@ -345,6 +356,7 @@ class ScanDialog(QDialog):
             QMessageBox.warning(self, _t("Scanner"), str(e))
             return
         self.devices.append(d)
+        self.warn.hide()
         self._fill_sources(self.devices)
         for i in range(self.src.count()):
             dd = self.src.itemData(i)
