@@ -442,6 +442,7 @@ class ToolsPanel(QFrame):
         head.addWidget(back)
         title = QLabel(t.name)
         title.setObjectName("dgTitle")
+        title.setWordWrap(True)                          # wide system fonts: two lines instead of a cut-off panel
         head.addWidget(title, 1)
         v.addLayout(head)
         tip = QLabel(t.tip + ("." if not t.tip.endswith(".") else ""))
