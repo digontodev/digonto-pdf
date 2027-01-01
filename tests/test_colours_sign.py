@@ -12,7 +12,7 @@ sys.path.insert(0, ROOT)
 import numpy as np  # noqa: E402
 import pymupdf  # noqa: E402
 from PySide6.QtCore import QEvent, QEventLoop, QPoint, QPointF, Qt, QTimer  # noqa: E402
-from PySide6.QtGui import QInputDevice, QPointingDevice, QTabletEvent  # noqa: E402
+from PySide6.QtGui import QInputDevice, QMouseEvent, QPointingDevice, QTabletEvent  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
@@ -231,8 +231,8 @@ ck("touchpad without Space: nothing is drawn", not pad.strokes)
 QTest.keyPress(pad, Qt.Key_Space)
 ck("Space puts the pen down", pad._down and len(pad.strokes) == 1, (pad.touch, pad._down, len(pad.strokes)))
 for i in range(8):
-    QTest.mouseMove(pad, QPoint(90 + 10 * i, 90))
-    spin(20)
+    q = QPointF(90 + 10 * i, 90)                                  # sent directly: some test computers have no mouse
+    QApplication.sendEvent(pad, QMouseEvent(QEvent.MouseMove, q, QPointF(pad.mapToGlobal(q)), Qt.NoButton, Qt.NoButton, Qt.NoModifier))
 QTest.keyRelease(pad, Qt.Key_Space)
 QTest.mouseMove(pad, QPoint(300, 200))
 ck("Space + moving draws without clicking", len(pad.strokes) == 1 and len(pad.strokes[0][2]) >= 8, [len(s[2]) for s in pad.strokes])
