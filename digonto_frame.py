@@ -845,6 +845,15 @@ def _indicator_qss():
         tick = os.path.join(d, "tick.png")
         pm.save(tick)
         tick = tick.replace("\\", "/")
+        pm.fill(Qt.transparent)                                  # the small arrow of drop-down boxes
+        p = QPainter(pm)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(QPen(QColor("#BBA6CF"), 4, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.drawPolyline([QPointF(9, 14), QPointF(18, 23), QPointF(27, 14)])
+        p.end()
+        arrow = os.path.join(d, "arrow.png")
+        pm.save(arrow)
+        arrow = arrow.replace("\\", "/")
     except Exception:  # noqa: BLE001
         return ""
     return (f"QCheckBox::indicator, QGroupBox::indicator {{ width: 16px; height: 16px; border-radius: 4px; "
@@ -852,8 +861,9 @@ def _indicator_qss():
             f"QCheckBox::indicator:hover {{ border-color: {AMBER}; }}"
             f"QCheckBox::indicator:checked, QGroupBox::indicator:checked {{ background: {AMBER}; border-color: {AMBER}; image: url({tick}); }}"
             f"QCheckBox::indicator:disabled {{ border-color: #3B2F6B; }}"
-            f"QRadioButton::indicator {{ width: 16px; height: 16px; border-radius: 8px; border: 1px solid #6E5C9E; background: {FIELD}; }}"
-            f"QRadioButton::indicator:checked {{ border: 5px solid {AMBER}; background: {INK}; }}"
+            f"QRadioButton::indicator {{ width: 16px; height: 16px; border-radius: 9px; border: 1px solid #6E5C9E; background: {FIELD}; }}"
+            f"QRadioButton::indicator:checked {{ width: 8px; height: 8px; border: 5px solid {AMBER}; background: {INK}; }}"
+            f"QComboBox::down-arrow {{ image: url({arrow}); width: 14px; height: 14px; margin-right: 8px; }}"
             "QSpinBox, QDoubleSpinBox { padding-right: 6px; }"
             "QSpinBox::up-button, QSpinBox::down-button, QDoubleSpinBox::up-button, QDoubleSpinBox::down-button "
             "{ width: 0; border: 0; }")

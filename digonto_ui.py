@@ -917,7 +917,7 @@ _HELP_EXTRA = {
     "player": [("Mouse", [("Click", "Play / pause"), ("Double-click", "Full screen"), ("Wheel", "Volume")])],
     "audio": [("Playing and cursor", [("Space", "Play / pause"), ("Left / Right", "Move cursor 10 ms"), ("Alt + arrows", "1 ms"), ("Ctrl + arrows", "1 s"), ("Shift + arrows", "Extend selection")]),
               ("Mouse", [("Drag", "Select"), ("Double-click", "Select everything"), ("Wheel", "Zoom"), ("Shift + wheel", "Scroll"), ("Right-drag", "Move the view")])],
-    "pdf": [("Mouse", [("Click on text", "Edit that line"), ("Double-click text", "Edit text again"), ("Wheel", "Scroll pages"), ("Ctrl + wheel", "Zoom")])],
+    "pdf": [("Mouse", [("Drag over text", "Select it (right-click: copy, highlight)"), ("Double-click a word", "Select the word"), ("Shift + click", "Select up to here"), ("Click a link", "Go there"), ("Wheel", "Scroll pages"), ("Ctrl + wheel", "Zoom")])],
 }
 
 
